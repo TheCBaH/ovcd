@@ -1,3 +1,4 @@
+module Vcd = Ovcd.Vcd
 module Stateful = Vcd.Stateful
 
 let pp_changes resolver strip_map filter ev =
@@ -10,8 +11,8 @@ let pp_changes resolver strip_map filter ev =
           Vcd.Ref_set.iter
             (fun r ->
               let display = Tool_cli.display strip_map r in
-              Tool_out.assignment "  " (Vcd_types.Reference.to_string display) (Vcd_types.Value.to_string_hex size v))
-            (Vcd_util.selected_refs resolver filter id))
+              Tool_out.assignment "  " (Ovcd_types.Reference.to_string display) (Ovcd_types.Value.to_string_hex size v))
+            (Ovcd_util.selected_refs resolver filter id))
     ev.Stateful.changes
 
 (* Edge-correlation mode (--when/--show/--lookback): for every timestamp where a
@@ -21,7 +22,7 @@ let pp_changes resolver strip_map filter ev =
    (event.state is "as of the previous timestep", so the current change is
    overlaid before snapshotting). *)
 let correlate resolver strip_map ~when_specs ~show_filter ~lookback events =
-  let show_ids = match show_filter with Some f -> Vcd_util.filter_ids f | None -> Vcd.ID_set.empty in
+  let show_ids = match show_filter with Some f -> Ovcd_util.filter_ids f | None -> Vcd.ID_set.empty in
   (* (trigger_id, expected_value, width, matched references) for display. *)
   let triggers =
     List.concat_map
@@ -33,7 +34,7 @@ let correlate resolver strip_map ~when_specs ~show_filter ~lookback events =
         | entries ->
             List.map
               (fun e ->
-                let refs = Vcd.Ref_set.filter (Filter_matcher.matches pat) (Vcd.Resolver.entry_references e) in
+                let refs = Vcd.Ref_set.filter (Ovcd_filter.Matcher.matches pat) (Vcd.Resolver.entry_references e) in
                 (Vcd.Resolver.entry_id e, expected, Vcd.Resolver.entry_size e, refs))
               entries)
       when_specs
@@ -48,8 +49,8 @@ let correlate resolver strip_map ~when_specs ~show_filter ~lookback events =
             Vcd.Ref_set.fold
               (fun r acc ->
                 let display = Tool_cli.display strip_map r in
-                (Vcd_types.Reference.to_string display, Vcd_types.Value.to_string_hex size v) :: acc)
-              (Vcd_util.selected_refs resolver show_filter id)
+                (Ovcd_types.Reference.to_string display, Ovcd_types.Value.to_string_hex size v) :: acc)
+              (Ovcd_util.selected_refs resolver show_filter id)
               acc
         | _ -> acc)
       show_ids []
@@ -70,11 +71,11 @@ let correlate resolver strip_map ~when_specs ~show_filter ~lookback events =
         List.concat_map
           (fun (id, expected, size, refs) ->
             match (ev.Stateful.kind, Vcd.ID_map.find_opt id ev.Stateful.changes) with
-            | `Delta, Some v when Vcd_types.Value.get_int ~default:min_int v = expected ->
+            | `Delta, Some v when Ovcd_types.Value.get_int ~default:min_int v = expected ->
                 Vcd.Ref_set.fold
                   (fun r acc ->
                     let display = Tool_cli.display strip_map r in
-                    (Vcd_types.Reference.to_string display, Vcd_types.Value.to_string_hex size v) :: acc)
+                    (Ovcd_types.Reference.to_string display, Ovcd_types.Value.to_string_hex size v) :: acc)
                   refs []
             | _ -> [])
           triggers
@@ -113,7 +114,7 @@ let main () =
               | None -> Tool_cli.fail "error: --when %S must be of the form PATTERN=VALUE" s
               | Some i -> (
                   let pat_s = String.sub s 0 i and value_s = String.sub s (i + 1) (String.length s - i - 1) in
-                  match Filter_parser.parse pat_s with
+                  match Ovcd_filter.Parser.parse pat_s with
                   | Error msg -> Tool_cli.fail "error: invalid signal pattern %S: %s" pat_s msg
                   | Ok pat -> (
                       match int_of_string_opt (String.trim value_s) with
@@ -159,9 +160,9 @@ let main () =
       Tool_cli.with_parsed ?select path @@ fun result ->
       let resolver = Vcd.Resolver.make result.header in
       if when_specs <> [] then begin
-        let show_filter, unmatched = Vcd_util.build_filter resolver show_patterns [] in
+        let show_filter, unmatched = Ovcd_util.build_filter resolver show_patterns [] in
         Tool_cli.warn_unmatched ~label:"--show" unmatched;
-        let strip_map = if !strip then Vcd_util.build_strip_map resolver show_filter else None in
+        let strip_map = if !strip then Ovcd_util.build_strip_map resolver show_filter else None in
         let trigger_ids =
           List.fold_left
             (fun s (_, pat, _) ->
@@ -170,21 +171,21 @@ let main () =
                 s (Vcd.Resolver.find_all pat resolver))
             Vcd.ID_set.empty when_specs
         in
-        let show_ids = match show_filter with Some f -> Vcd_util.filter_ids f | None -> Vcd.ID_set.empty in
+        let show_ids = match show_filter with Some f -> Ovcd_util.filter_ids f | None -> Vcd.ID_set.empty in
         let tracked = Vcd.ID_set.union trigger_ids show_ids in
         wanted := Some tracked;
         let events = Stateful.stream ~tracked ~ranges result.simulation in
         correlate resolver strip_map ~when_specs ~show_filter ~lookback events
       end
       else begin
-        let filter, unmatched = Vcd_util.build_filter resolver patterns regexes in
+        let filter, unmatched = Ovcd_util.build_filter resolver patterns regexes in
         Tool_cli.warn_unmatched ~label:"--signal" unmatched;
-        let strip_map = if !strip then Vcd_util.build_strip_map resolver filter else None in
-        wanted := Option.map Vcd_util.filter_ids filter;
+        let strip_map = if !strip then Ovcd_util.build_strip_map resolver filter else None in
+        wanted := Option.map Ovcd_util.filter_ids filter;
         let events =
           match filter with
           | None -> Stateful.stream ~ranges result.simulation
-          | Some f -> Stateful.stream ~reported:(Vcd_util.filter_ids f) ~ranges result.simulation
+          | Some f -> Stateful.stream ~reported:(Ovcd_util.filter_ids f) ~ranges result.simulation
         in
         Seq.iter
           (fun ev ->

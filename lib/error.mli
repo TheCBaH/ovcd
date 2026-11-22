@@ -13,11 +13,11 @@ type error =
   | `Fst of string * Fst.Error.t  (** A damaged FST file, named by path; the kind and offset are kept. *)
   | `Io of string  (** The file cannot be opened or read; the [Sys_error] message. *)
   | `Not_fst of string  (** An FST-only function was given a VCD file, named by path. *)
-  | `Closed of string  (** A pull from a stream of a closed [Vcd_fst.File] handle, named by path. *)
+  | `Closed of string  (** A pull from a stream of a closed [Ovcd_fst.File] handle, named by path. *)
   | `Superseded of string
-    (** A pull from a stream that a later [Vcd_fst.File.stream] or [Vcd_fst.File.close] invalidated. *)
+    (** A pull from a stream that a later [Ovcd_fst.File.stream] or [Ovcd_fst.File.close] invalidated. *)
   | `Encoding of string
-    (** [Vcd_signals.to_line] was given a signal with a field that is not valid UTF-8; the message names the signal. *)
+    (** [Ovcd_signals.to_line] was given a signal with a field that is not valid UTF-8; the message names the signal. *)
   ]
 
 val pp_error : Format.formatter -> error -> unit

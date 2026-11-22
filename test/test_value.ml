@@ -1,4 +1,4 @@
-open Vcd_types
+open Ovcd_types
 open Value
 
 (* ------------------------------------------------------------------ *)
@@ -299,8 +299,8 @@ let%expect_test "to_string: unsigned Int64" =
   p (Int64 0L);
   p (Int64 Int64.min_int);
   p (Int64 (-1L));
-  p (Vcd_ast.binary_value (String.make 64 '1'));
-  p (Vcd_ast.binary_value ("1" ^ String.make 63 '0'));
+  p (Ovcd.Ast.binary_value (String.make 64 '1'));
+  p (Ovcd.Ast.binary_value ("1" ^ String.make 63 '0'));
   [%expect
     {|
     b0

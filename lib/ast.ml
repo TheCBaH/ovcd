@@ -1,4 +1,4 @@
-open Vcd_types
+open Ovcd_types
 
 type scope_type =
   | Module
@@ -206,7 +206,7 @@ let scalar_of_char = function '?' -> Value.Other "?" | c -> Value.Scalar (Value.
 type var_decl = {
   v_type : var_type;
   size : int;
-  id : Vcd_types.ID.t;
+  id : Ovcd_types.ID.t;
   ref : string;  (** human-readable signal name *)
   index : string option;  (** optional bit-select, e.g. "[7:0]" *)
 }
@@ -225,8 +225,8 @@ type header = {
 }
 
 type event =
-  | Timestamp of Vcd_types.Timestamp.t
-  | Change of Vcd_types.ID.t * Value.t  (** (id_code, new_value) *)
+  | Timestamp of Ovcd_types.Timestamp.t
+  | Change of Ovcd_types.ID.t * Value.t  (** (id_code, new_value) *)
   | DumpStart of string  (** "$dumpvars" / "$dumpall" / … *)
   | DumpEnd  (** "$end" closing a dump block *)
   | SimComment of string

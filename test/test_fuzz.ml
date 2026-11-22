@@ -1,3 +1,5 @@
+module Vcd = Ovcd.Vcd
+
 (* Random and mutated input to the VCD parser: only Vcd.Error.E may escape, from the header or from pulling the whole
    simulation. The seed is fixed. *)
 
@@ -129,7 +131,7 @@ let exercise input =
   guard input (fun () ->
       let r = Vcd.parse_string ~select:(fun _ -> true) input in
       let resolver = Vcd.Resolver.make r.header in
-      ignore (Vcd.Resolver.find_all (Result.get_ok (Filter_parser.parse "**")) resolver);
+      ignore (Vcd.Resolver.find_all (Result.get_ok (Ovcd_filter.Parser.parse "**")) resolver);
       Seq.iter ignore (Vcd.Stateful.stream r.simulation));
   match Vcd.parse_string_result input with
   | Ok _ | Error _ -> ()

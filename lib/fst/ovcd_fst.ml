@@ -2,8 +2,8 @@
 [@@@ai_model "claude-opus-5-5"]
 [@@@ai_provider "Anthropic"]
 
-open Vcd_ast
-module Value = Vcd_types.Value
+open Ovcd.Ast
+module Value = Ovcd_types.Value
 
 type format = [ `Vcd | `Fst ]
 
@@ -27,13 +27,15 @@ let detect_file path =
           else match In_channel.input ic b n (Bytes.length b - n) with 0 -> n | k -> fill (n + k)
         in
         detect_string (Bytes.sub_string b 0 (fill 0)))
-  with Sys_error m -> raise (Vcd.Error.E (`Io m))
+  with Sys_error m -> raise (Ovcd.Vcd.Error.E (`Io m))
 
 (* Text as the header grammar reads it: whitespace-separated words joined by single spaces. *)
 let words s =
   String.map (function '\t' | '\r' | '\n' -> ' ' | c -> c) s |> String.split_on_char ' ' |> List.filter (( <> ) "")
 
-let fst_exn name e = Vcd.Error.E (if Fst.Error.kind e = Fst.Error.Io then `Io (Fst.Error.message e) else `Fst (name, e))
+let fst_exn name e =
+  Ovcd.Vcd.Error.E (if Fst.Error.kind e = Fst.Error.Io then `Io (Fst.Error.message e) else `Fst (name, e))
+
 let text s = match words s with [] -> None | ws -> Some (String.concat " " ws)
 
 type open_scope = {
@@ -74,7 +76,7 @@ let collector () : (Fst.Vcd.definition -> unit) * (unit -> header) =
           | [ r ] -> (r, None)
           | [] -> (name, None)
         in
-        let v = { v_type = var_type_of_keyword var_type; size; id = Vcd_types.ID.of_string id; ref = r; index } in
+        let v = { v_type = var_type_of_keyword var_type; size; id = Ovcd_types.ID.of_string id; ref = r; index } in
         match !stack with o :: _ -> o.o_vars <- v :: o.o_vars | [] -> ())
     | End_definitions ->
         while !stack <> [] do
@@ -97,10 +99,10 @@ let events ?select ?(block = 0) t ~error ~live ~ids ~definition =
   let resume = block > 0 in
   let q = Queue.create () in
   let push e = Queue.push e q in
-  let id h = if h >= 1 && h <= Array.length ids then ids.(h - 1) else Vcd_types.ID.of_string (Fst.Vcd.id h) in
+  let id h = if h >= 1 && h <= Array.length ids then ids.(h - 1) else Ovcd_types.ID.of_string (Fst.Vcd.id h) in
   (* A resumed stream has no [$dumpvars]: the frame's values go to [state] instead of the queue. *)
-  let in_frame = ref false and state = ref Vcd.ID_map.empty in
-  let change h v = if !in_frame then state := Vcd.ID_map.add (id h) v !state else push (Change (id h, v)) in
+  let in_frame = ref false and state = ref Ovcd.Vcd.ID_map.empty in
+  let change h v = if !in_frame then state := Ovcd.Vcd.ID_map.add (id h) v !state else push (Change (id h, v)) in
   (* [ignore_sink] keeps the build working when a field is added. *)
   let sink =
     {
@@ -109,7 +111,7 @@ let events ?select ?(block = 0) t ~error ~live ~ids ~definition =
       time =
         (fun time ->
           in_frame := false;
-          push (Timestamp (Vcd_types.Timestamp.of_int64 time)));
+          push (Timestamp (Ovcd_types.Timestamp.of_int64 time)));
       frame = (fun _ -> in_frame := true);
       dump =
         (function
@@ -152,8 +154,8 @@ module File = struct
   type t = {
     name : string;
     fst : Fst.t;
-    mutable ids : Vcd_types.ID.t array option;
-    mutable header : Vcd_ast.header option;
+    mutable ids : Ovcd_types.ID.t array option;
+    mutable header : Ovcd.Ast.header option;
     mutable builds : int;
     mutable epoch : int;
     mutable closed : bool;
@@ -171,8 +173,8 @@ module File = struct
     Fst.close t.fst
 
   let open_ path =
-    Vcd.Error.catch (fun () ->
-        if detect_file path = `Vcd then raise (Vcd.Error.E (`Not_fst path));
+    Ovcd.Vcd.Error.catch (fun () ->
+        if detect_file path = `Vcd then raise (Ovcd.Vcd.Error.E (`Not_fst path));
         make ~name:path (Fst.open_file path))
 
   let ids t =
@@ -182,13 +184,13 @@ module File = struct
         match Fst.signals t.fst with
         | Error e -> raise (error t e)
         | Ok sigs ->
-            let ids = Array.init (Array.length sigs) (fun i -> Vcd_types.ID.of_string (Fst.Vcd.id (i + 1))) in
+            let ids = Array.init (Array.length sigs) (fun i -> Ovcd_types.ID.of_string (Fst.Vcd.id (i + 1))) in
             t.ids <- Some ids;
             ids)
 
   let live t epoch () =
-    if t.closed then raise (Vcd.Error.E (`Closed t.name))
-    else if t.epoch <> epoch then raise (Vcd.Error.E (`Superseded t.name))
+    if t.closed then raise (Ovcd.Vcd.Error.E (`Closed t.name))
+    else if t.epoch <> epoch then raise (Ovcd.Vcd.Error.E (`Superseded t.name))
 
   let header t =
     match t.header with
@@ -208,7 +210,7 @@ module File = struct
                 h))
 
   let block_at t time =
-    let time = Vcd_types.Timestamp.to_int64 time in
+    let time = Ovcd_types.Timestamp.to_int64 time in
     match Fst.blocks t.fst with
     | Error e -> raise (error t e)
     | Ok [||] -> 0
@@ -231,14 +233,14 @@ module File = struct
     (state, seq)
 
   let blocks t =
-    Vcd.Error.catch (fun () ->
+    Ovcd.Vcd.Error.catch (fun () ->
         live t t.epoch ();
         match Fst.blocks t.fst with
         | Error e -> raise (error t e)
         | Ok bs ->
             Array.map
               (fun (b : Fst.block) ->
-                (Vcd_types.Timestamp.of_int64 b.start_time, Vcd_types.Timestamp.of_int64 b.end_time))
+                (Ovcd_types.Timestamp.of_int64 b.start_time, Ovcd_types.Timestamp.of_int64 b.end_time))
               bs)
 
   let header_builds t = t.builds
@@ -262,7 +264,7 @@ let owning t seq =
 let start ?select ?at t =
   match
     let state, simulation = File.stream ?select ?at t in
-    (state, { Vcd.header = File.header t; simulation })
+    (state, { Ovcd.Vcd.header = File.header t; simulation })
   with
   | v -> v
   | exception ex ->
@@ -281,37 +283,37 @@ let parse_string ?select s = parse ?select ~name:"<string>" (Fst.of_string s)
 let parse_file ?select path = parse ?select ~name:path (Fst.open_file path)
 
 let open_string ?select s =
-  match detect_string s with `Fst -> parse_string ?select s | `Vcd -> Vcd.parse_string ?select s
+  match detect_string s with `Fst -> parse_string ?select s | `Vcd -> Ovcd.Vcd.parse_string ?select s
 
 let open_file ?select path =
-  match detect_file path with `Fst -> parse_file ?select path | `Vcd -> Vcd.parse_file ?select path
+  match detect_file path with `Fst -> parse_file ?select path | `Vcd -> Ovcd.Vcd.parse_file ?select path
 
 let with_file ?select path f =
   match detect_file path with
-  | `Vcd -> Vcd.with_file ?select path f
+  | `Vcd -> Ovcd.Vcd.with_file ?select path f
   | `Fst ->
       let t, r = parse_t ?select ~name:path (Fst.open_file path) in
       Fun.protect ~finally:(fun () -> File.close t) (fun () -> f r)
 
 (* A private handle on an FST; [Not_fst] for a VCD. *)
 let private_file path =
-  if detect_file path = `Vcd then raise (Vcd.Error.E (`Not_fst path));
+  if detect_file path = `Vcd then raise (Ovcd.Vcd.Error.E (`Not_fst path));
   File.make ~name:path (Fst.open_file path)
 
 let blocks path =
   let t = private_file path in
   let r = File.blocks t in
   File.close t;
-  match r with Ok bs -> bs | Error e -> raise (Vcd.Error.E e)
+  match r with Ok bs -> bs | Error e -> raise (Ovcd.Vcd.Error.E e)
 
 let open_at ?select path ~time =
   let t = private_file path in
   let state, r = start ?select ~at:time t in
   (state, { r with simulation = owning t r.simulation })
 
-let parse_string_result ?select s = Vcd.Error.catch (fun () -> parse_string ?select s)
-let parse_file_result ?select path = Vcd.Error.catch (fun () -> parse_file ?select path)
-let open_string_result ?select s = Vcd.Error.catch (fun () -> open_string ?select s)
-let open_file_result ?select path = Vcd.Error.catch (fun () -> open_file ?select path)
-let blocks_result path = Vcd.Error.catch (fun () -> blocks path)
-let open_at_result ?select path ~time = Vcd.Error.catch (fun () -> open_at ?select path ~time)
+let parse_string_result ?select s = Ovcd.Vcd.Error.catch (fun () -> parse_string ?select s)
+let parse_file_result ?select path = Ovcd.Vcd.Error.catch (fun () -> parse_file ?select path)
+let open_string_result ?select s = Ovcd.Vcd.Error.catch (fun () -> open_string ?select s)
+let open_file_result ?select path = Ovcd.Vcd.Error.catch (fun () -> open_file ?select path)
+let blocks_result path = Ovcd.Vcd.Error.catch (fun () -> blocks path)
+let open_at_result ?select path ~time = Ovcd.Vcd.Error.catch (fun () -> open_at ?select path ~time)

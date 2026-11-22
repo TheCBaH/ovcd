@@ -2,11 +2,11 @@
 [@@@ai_model "claude-sonnet-4-6"]
 [@@@ai_provider "Anthropic"]
 
-module Error = Vcd_error
+module Error = Error
 
 type parse_result = {
-  header : Vcd_ast.header;  (** Parsed header / declaration section. *)
-  simulation : Vcd_ast.event Seq.t;  (** Lazy sequence of simulation events; evaluated on demand. *)
+  header : Ast.header;  (** Parsed header / declaration section. *)
+  simulation : Ast.event Seq.t;  (** Lazy sequence of simulation events; evaluated on demand. *)
 }
 
 (* ------------------------------------------------------------------ *)
@@ -58,10 +58,10 @@ let parse_header_strict lexbuf =
 (* The selected IDs among those the header declares, each asked once, on the first pull. *)
 let selection header select =
   let asked = Hashtbl.create 1024 and kept = Hashtbl.create 1024 in
-  let rec walk (s : Vcd_ast.scope_node) =
+  let rec walk (s : Ast.scope_node) =
     List.iter
-      (fun (v : Vcd_ast.var_decl) ->
-        let k = Vcd_types.ID.to_string v.id in
+      (fun (v : Ast.var_decl) ->
+        let k = Ovcd_types.ID.to_string v.id in
         if not (Hashtbl.mem asked k) then begin
           Hashtbl.replace asked k ();
           if select v.id then Hashtbl.replace kept k ()
@@ -69,7 +69,7 @@ let selection header select =
       s.vars;
     List.iter walk s.children
   in
-  List.iter walk header.Vcd_ast.scopes;
+  List.iter walk header.Ast.scopes;
   Hashtbl.mem kept
 
 (* [last_byte] is the last byte read from the source; given, parsing is strict. *)
@@ -87,7 +87,7 @@ let events_seq ?select ?last_byte header lexbuf =
     in
     match translate (fun () -> Vcd_lexer.next_selected keep lexbuf) with
     | Some ev ->
-        (match ev with Vcd_ast.DumpStart _ -> in_dump := true | Vcd_ast.DumpEnd -> in_dump := false | _ -> ());
+        (match ev with Ast.DumpStart _ -> in_dump := true | Ast.DumpEnd -> in_dump := false | _ -> ());
         Seq.Cons (ev, next)
     | None -> (
         match last_byte with
@@ -156,10 +156,10 @@ let parse_file_result ?select path = Error.catch (fun () -> parse_file ?select p
 (*  Shared key-indexed containers                                     *)
 (* ------------------------------------------------------------------ *)
 
-module ID_map = Map.Make (Vcd_types.ID)
-module ID_set = Set.Make (Vcd_types.ID)
-module Ref_map = Map.Make (Vcd_types.Reference)
-module Ref_set = Set.Make (Vcd_types.Reference)
+module ID_map = Map.Make (Ovcd_types.ID)
+module ID_set = Set.Make (Ovcd_types.ID)
+module Ref_map = Map.Make (Ovcd_types.Reference)
+module Ref_set = Set.Make (Ovcd_types.Reference)
 
 (* ------------------------------------------------------------------ *)
 (*  ID → variable resolver                                            *)
@@ -175,40 +175,40 @@ module Resolver = struct
     let compare = List.compare String.compare
   end)
 
-  type entry = { id : Vcd_types.ID.t; size : int; refs : Vcd_types.Reference.t list; references : Ref_set.t Lazy.t }
+  type entry = { id : Ovcd_types.ID.t; size : int; refs : Ovcd_types.Reference.t list; references : Ref_set.t Lazy.t }
 
   let entry id size refs = { id; size; refs; references = lazy (Ref_set.of_list refs) }
 
   (* [Hashtbl.hash] only samples the leaf-most components of a path; [equal] decides, so deep paths merely collide. *)
   module Ref_tbl = Hashtbl.Make (struct
-    type t = Vcd_types.Reference.t
+    type t = Ovcd_types.Reference.t
 
-    let equal = Vcd_types.Reference.equal
+    let equal = Ovcd_types.Reference.equal
     let hash = Hashtbl.hash
   end)
 
   module Index_tbl = Hashtbl.Make (struct
-    type t = Vcd_types.ID.t * Vcd_types.Reference.t
+    type t = Ovcd_types.ID.t * Ovcd_types.Reference.t
 
-    let equal (i, r) (j, s) = Vcd_types.ID.equal i j && Vcd_types.Reference.equal r s
-    let hash (i, r) = Hashtbl.hash (Vcd_types.ID.to_string i, Hashtbl.hash r)
+    let equal (i, r) (j, s) = Ovcd_types.ID.equal i j && Ovcd_types.Reference.equal r s
+    let hash (i, r) = Hashtbl.hash (Ovcd_types.ID.to_string i, Hashtbl.hash r)
   end)
 
   type ordered = {
-    by_ref : Vcd_types.ID.t Ref_map.t;  (** Reversed reference order: leaf first. *)
-    by_ref_fwd : Vcd_types.ID.t Ref_fwd_map.t;  (** Forward reference order: scope first. *)
+    by_ref : Ovcd_types.ID.t Ref_map.t;  (** Reversed reference order: leaf first. *)
+    by_ref_fwd : Ovcd_types.ID.t Ref_fwd_map.t;  (** Forward reference order: scope first. *)
   }
 
   type t = {
     by_id : entry ID_map.t;
-    ids_of_ref : Vcd_types.ID.t list Ref_tbl.t;  (** Most recently declared first. *)
+    ids_of_ref : Ovcd_types.ID.t list Ref_tbl.t;  (** Most recently declared first. *)
     indexes : string Index_tbl.t;  (** Declared bit-select of an (ID, path) pair, when written. *)
     ordered : ordered Lazy.t;  (** Built on the first prefix/suffix query. *)
   }
 
   let make header =
-    let open Vcd_ast in
-    let open Vcd_types.Reference in
+    let open Ast in
+    let open Ovcd_types.Reference in
     (* Sized to the header: growing the table was most of the cost of [make]. *)
     let rec count (s : scope_node) = List.fold_left (fun n c -> n + count c) (List.length s.vars) s.children in
     let ids_of_ref = Ref_tbl.create (List.fold_left (fun n s -> n + count s) 16 header.scopes) in
@@ -219,7 +219,7 @@ module Resolver = struct
           (fun by_id var ->
             let r = push var.ref path in
             let prior = Option.value (Ref_tbl.find_opt ids_of_ref r) ~default:[] in
-            Ref_tbl.replace ids_of_ref r (var.id :: List.filter (fun i -> not (Vcd_types.ID.equal i var.id)) prior);
+            Ref_tbl.replace ids_of_ref r (var.id :: List.filter (fun i -> not (Ovcd_types.ID.equal i var.id)) prior);
             Option.iter (Index_tbl.replace indexes (var.id, r)) var.index;
             ID_map.update var.id
               (function None -> Some (entry var.id var.size [ r ]) | Some e -> Some (entry e.id e.size (r :: e.refs)))
@@ -256,7 +256,7 @@ module Resolver = struct
   let find_ids t ref = match Ref_tbl.find_opt t.ids_of_ref ref with Some ids -> List.rev ids | None -> []
 
   let display_name t id ref =
-    let name = Vcd_types.Reference.to_string ref in
+    let name = Ovcd_types.Reference.to_string ref in
     match (Ref_tbl.find_opt t.ids_of_ref ref, Index_tbl.find_opt t.indexes (id, ref)) with
     | Some (_ :: _ :: _), Some index -> name ^ index
     | _ -> name
@@ -279,12 +279,12 @@ module Resolver = struct
      half-open interval [lb, ub) ends with [tail_fwd] in forward order, with no
      [to_list] call inside the loop. *)
   let collect_by_tail tail_fwd t =
-    let lb = Vcd_types.Reference.of_list tail_fwd in
-    let ub = Vcd_types.Reference.of_list ((List.hd tail_fwd ^ "\x00") :: List.tl tail_fwd) in
+    let lb = Ovcd_types.Reference.of_list tail_fwd in
+    let ub = Ovcd_types.Reference.of_list ((List.hd tail_fwd ^ "\x00") :: List.tl tail_fwd) in
     let rec go acc s =
       match s () with
       | Seq.Nil -> acc
-      | Seq.Cons ((k, id), rest) -> if Vcd_types.Reference.compare k ub < 0 then go (ID_set.add id acc) rest else acc
+      | Seq.Cons ((k, id), rest) -> if Ovcd_types.Reference.compare k ub < 0 then go (ID_set.add id acc) rest else acc
     in
     go ID_set.empty (Ref_map.to_seq_from lb (Lazy.force t.ordered).by_ref)
 
@@ -301,9 +301,9 @@ module Resolver = struct
     go ID_set.empty (Ref_fwd_map.to_seq_from prefix_fwd (Lazy.force t.ordered).by_ref_fwd)
 
   let find_all pat t =
-    let head, tail = Filter_matcher.anchors pat in
+    let head, tail = Ovcd_filter.Matcher.anchors pat in
     let add_if_match e acc =
-      let refs = Ref_set.filter (Filter_matcher.matches pat) (Lazy.force e.references) in
+      let refs = Ref_set.filter (Ovcd_filter.Matcher.matches pat) (Lazy.force e.references) in
       if Ref_set.is_empty refs then acc
       else { e with refs = Ref_set.elements refs; references = Lazy.from_val refs } :: acc
     in
@@ -321,8 +321,8 @@ end
 (* ------------------------------------------------------------------ *)
 
 type time_range = {
-  start : Vcd_types.Timestamp.t option;  (** Inclusive lower bound; [None] means "from the beginning". *)
-  stop : Vcd_types.Timestamp.t option;  (** Inclusive upper bound; [None] means "to the end". *)
+  start : Ovcd_types.Timestamp.t option;  (** Inclusive lower bound; [None] means "from the beginning". *)
+  stop : Ovcd_types.Timestamp.t option;  (** Inclusive upper bound; [None] means "to the end". *)
 }
 
 (* ------------------------------------------------------------------ *)
@@ -335,27 +335,27 @@ let in_ranges ranges t =
   | _ ->
       List.exists
         (fun r ->
-          (match r.start with None -> true | Some s -> Vcd_types.Timestamp.compare t s >= 0)
-          && match r.stop with None -> true | Some e -> Vcd_types.Timestamp.compare t e <= 0)
+          (match r.start with None -> true | Some s -> Ovcd_types.Timestamp.compare t s >= 0)
+          && match r.stop with None -> true | Some e -> Ovcd_types.Timestamp.compare t e <= 0)
         ranges
 
 let past_all_ranges ranges t =
   match ranges with
   | [] -> false
   | _ ->
-      List.for_all (fun r -> match r.stop with None -> false | Some e -> Vcd_types.Timestamp.compare t e > 0) ranges
+      List.for_all (fun r -> match r.stop with None -> false | Some e -> Ovcd_types.Timestamp.compare t e > 0) ranges
 
 (* ------------------------------------------------------------------ *)
 (*  Stateful stream                                                    *)
 (* ------------------------------------------------------------------ *)
 
 module Stateful = struct
-  type state = Vcd_types.Value.t ID_map.t
+  type state = Ovcd_types.Value.t ID_map.t
 
   let find state id = ID_map.find_opt id state
 
   type kind = [ `Delta | `Snapshot ]
-  type event = { state : state; time : Vcd_types.Timestamp.t; changes : state; kind : kind }
+  type event = { state : state; time : Ovcd_types.Timestamp.t; changes : state; kind : kind }
 
   let stream ?tracked ?reported ?(init : state = ID_map.empty) ?(ranges : time_range list = []) events =
     let ids =
@@ -369,10 +369,10 @@ module Stateful = struct
     let rec collect in_dump state filtered events =
       match events () with
       | Seq.Nil -> (state, filtered, `Nil)
-      | Seq.Cons (Vcd_ast.Timestamp t, rest) -> (state, filtered, `Timestamp (t, rest))
-      | Seq.Cons (Vcd_ast.DumpStart _, rest) -> collect true state filtered rest
-      | Seq.Cons (Vcd_ast.DumpEnd, rest) -> collect false state filtered rest
-      | Seq.Cons (Vcd_ast.Change (id, v), rest) ->
+      | Seq.Cons (Ast.Timestamp t, rest) -> (state, filtered, `Timestamp (t, rest))
+      | Seq.Cons (Ast.DumpStart _, rest) -> collect true state filtered rest
+      | Seq.Cons (Ast.DumpEnd, rest) -> collect false state filtered rest
+      | Seq.Cons (Ast.Change (id, v), rest) ->
           let new_state = if in_ids id then ID_map.add id v state else state in
           let new_filtered = if (not in_dump) && in_ids id then ID_map.add id v filtered else filtered in
           collect in_dump new_state new_filtered rest
@@ -402,7 +402,7 @@ module Stateful = struct
     in
     match collect false (ID_map.filter (fun id _ -> in_ids id) init) ID_map.empty events with
     | _, changes, `Nil ->
-        let time = Vcd_types.Timestamp.of_int64 0L in
+        let time = Ovcd_types.Timestamp.of_int64 0L in
         if ID_map.is_empty changes || not (in_ranges ranges time) then Fun.const Seq.Nil
         else Seq.return { state = ID_map.filter (fun id _ -> in_ids id) init; time; changes; kind = `Delta }
     | pre_state, _, `Timestamp (first_t, first_events) -> loop false pre_state first_t first_events
@@ -413,42 +413,42 @@ end
 (* ------------------------------------------------------------------ *)
 
 let string_of_scope_type = function
-  | Vcd_ast.Module -> "module"
-  | Vcd_ast.Task -> "task"
-  | Vcd_ast.Function -> "function"
-  | Vcd_ast.Begin -> "begin"
-  | Vcd_ast.Fork -> "fork"
-  | Vcd_ast.Other_scope s -> s
+  | Ast.Module -> "module"
+  | Ast.Task -> "task"
+  | Ast.Function -> "function"
+  | Ast.Begin -> "begin"
+  | Ast.Fork -> "fork"
+  | Ast.Other_scope s -> s
 
 let string_of_var_type = function
-  | Vcd_ast.Event -> "event"
-  | Vcd_ast.Integer -> "integer"
-  | Vcd_ast.Parameter -> "parameter"
-  | Vcd_ast.Real -> "real"
-  | Vcd_ast.Realtime -> "realtime"
-  | Vcd_ast.Reg -> "reg"
-  | Vcd_ast.Supply0 -> "supply0"
-  | Vcd_ast.Supply1 -> "supply1"
-  | Vcd_ast.Time -> "time"
-  | Vcd_ast.Tri -> "tri"
-  | Vcd_ast.Triand -> "triand"
-  | Vcd_ast.Trior -> "trior"
-  | Vcd_ast.Trireg -> "trireg"
-  | Vcd_ast.Tri0 -> "tri0"
-  | Vcd_ast.Tri1 -> "tri1"
-  | Vcd_ast.Wand -> "wand"
-  | Vcd_ast.Wire -> "wire"
-  | Vcd_ast.Wor -> "wor"
-  | Vcd_ast.Logic -> "logic"
-  | Vcd_ast.Sstring -> "string"
-  | Vcd_ast.Bit -> "bit"
-  | Vcd_ast.Byte -> "byte"
-  | Vcd_ast.Enum -> "enum"
-  | Vcd_ast.Int -> "int"
-  | Vcd_ast.Longint -> "longint"
-  | Vcd_ast.Port -> "port"
-  | Vcd_ast.Real_parameter -> "real_parameter"
-  | Vcd_ast.Shortint -> "shortint"
-  | Vcd_ast.Shortreal -> "shortreal"
-  | Vcd_ast.Sparray -> "sparray"
-  | Vcd_ast.Other_type s -> s
+  | Ast.Event -> "event"
+  | Ast.Integer -> "integer"
+  | Ast.Parameter -> "parameter"
+  | Ast.Real -> "real"
+  | Ast.Realtime -> "realtime"
+  | Ast.Reg -> "reg"
+  | Ast.Supply0 -> "supply0"
+  | Ast.Supply1 -> "supply1"
+  | Ast.Time -> "time"
+  | Ast.Tri -> "tri"
+  | Ast.Triand -> "triand"
+  | Ast.Trior -> "trior"
+  | Ast.Trireg -> "trireg"
+  | Ast.Tri0 -> "tri0"
+  | Ast.Tri1 -> "tri1"
+  | Ast.Wand -> "wand"
+  | Ast.Wire -> "wire"
+  | Ast.Wor -> "wor"
+  | Ast.Logic -> "logic"
+  | Ast.Sstring -> "string"
+  | Ast.Bit -> "bit"
+  | Ast.Byte -> "byte"
+  | Ast.Enum -> "enum"
+  | Ast.Int -> "int"
+  | Ast.Longint -> "longint"
+  | Ast.Port -> "port"
+  | Ast.Real_parameter -> "real_parameter"
+  | Ast.Shortint -> "shortint"
+  | Ast.Shortreal -> "shortreal"
+  | Ast.Sparray -> "sparray"
+  | Ast.Other_type s -> s

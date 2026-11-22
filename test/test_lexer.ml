@@ -1,6 +1,7 @@
+module Vcd = Ovcd.Vcd
 module Vcd_lexer = Tlexer
 module Vcd_parser = Tparser
-open Vcd_ast
+open Ovcd.Ast
 
 (* ------------------------------------------------------------------ *)
 (*  Helpers                                                             *)
@@ -48,8 +49,8 @@ let show_events ?(n = 20) s =
       | Some ev ->
           let line =
             match ev with
-            | Timestamp t -> Format.asprintf "#%a" Vcd_types.Timestamp.pp t
-            | Change (id, v) -> Printf.sprintf "%s=%s" (Vcd_types.ID.to_string id) (Vcd_types.Value.to_string v)
+            | Timestamp t -> Format.asprintf "#%a" Ovcd_types.Timestamp.pp t
+            | Change (id, v) -> Printf.sprintf "%s=%s" (Ovcd_types.ID.to_string id) (Ovcd_types.Value.to_string v)
             | DumpStart k -> Printf.sprintf "$%s" k
             | DumpEnd -> "$end"
             | SimComment c -> Printf.sprintf "//%s" c
@@ -171,7 +172,7 @@ let%expect_test "unknown $keyword block in the simulation section is skipped" =
 
 let%expect_test "unexpected character reports its line" =
   (try print_string (show_events "#0\n1!\n  %oops")
-   with Vcd_error.Located (p, m) -> Vcd.Error.pp_error Format.std_formatter (`Syntax (p, m)));
+   with Ovcd.Error.Located (p, m) -> Vcd.Error.pp_error Format.std_formatter (`Syntax (p, m)));
   [%expect {| unexpected '%' at line 3 col 2 |}]
 
 let%expect_test "timezero tokens" =
@@ -188,7 +189,7 @@ let%expect_test "all-0/1 vectors lex like binary_value at every width" =
     List.iter
       (fun bits ->
         match Vcd_lexer.next_event (Lexing.from_string (Printf.sprintf "b%s !" bits)) with
-        | Some (Change (_, v)) when Vcd_types.Value.to_string v = Vcd_types.Value.to_string (binary_value bits) -> ()
+        | Some (Change (_, v)) when Ovcd_types.Value.to_string v = Ovcd_types.Value.to_string (binary_value bits) -> ()
         | _ -> bad := w :: !bad)
       [ String.make w '1'; String.make w '0'; String.init w (fun i -> if i land 1 = 0 then '1' else '0') ]
   done;

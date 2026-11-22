@@ -61,6 +61,6 @@ build: [
 # not in opam-repository yet; pin-depends is not transitive, so all three are pinned here.
 pin-depends: [
   ["zipc.dev" "git+https://github.com/dbuenzli/zipc.git#076e6168a222dfe46b7ba598dc87a9a2e58b2569"]
-  ["fst.dev" "git+https://github.com/TheCBaH/ocaml-fst.git#83ff8b97cd7e889c883bc3519e0b00ecd51c8c63"]
-  ["unlz4.dev" "git+https://github.com/TheCBaH/ocaml-unlz4.git#8db02229baf5bc2f45514618bfd2e07b0708bcf5"]
+  ["fst.dev" "git+https://github.com/TheCBaH/ocaml-fst.git#0d6797ad218463775e852f86c81b793924c8d4ab"]
+  ["unlz4.dev" "git+https://github.com/TheCBaH/ocaml-unlz4.git#1b79f18cb5c7c76cb2e29a329017d78884423feb"]
 ]

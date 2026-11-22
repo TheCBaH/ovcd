@@ -1,4 +1,5 @@
-open Vcd_types
+module Vcd = Ovcd.Vcd
+open Ovcd_types
 
 (* The resolver as it was before its path index became a hash table, kept to compare against. *)
 module Old = struct
@@ -13,13 +14,13 @@ module Old = struct
   type entry = { id : ID.t; size : int; references : Ref_set.t }
   type t = { by_id : entry ID_map.t; by_ref : ID.t Ref_map.t; by_ref_fwd : ID.t Ref_fwd_map.t }
 
-  let make (header : Vcd_ast.header) =
+  let make (header : Ovcd.Ast.header) =
     let open Reference in
-    let rec collect path (vars : Vcd_ast.var_decl list) (children : Vcd_ast.scope_node list) (by_id, by_ref, by_ref_fwd)
-        =
+    let rec collect path (vars : Ovcd.Ast.var_decl list) (children : Ovcd.Ast.scope_node list)
+        (by_id, by_ref, by_ref_fwd) =
       let acc =
         List.fold_left
-          (fun (by_id, by_ref, by_ref_fwd) (var : Vcd_ast.var_decl) ->
+          (fun (by_id, by_ref, by_ref_fwd) (var : Ovcd.Ast.var_decl) ->
             let r = push var.ref path in
             let entry =
               match ID_map.find_opt var.id by_id with
@@ -30,12 +31,12 @@ module Old = struct
           (by_id, by_ref, by_ref_fwd) vars
       in
       List.fold_left
-        (fun acc (c : Vcd_ast.scope_node) -> collect (push c.s_name path) c.vars c.children acc)
+        (fun acc (c : Ovcd.Ast.scope_node) -> collect (push c.s_name path) c.vars c.children acc)
         acc children
     in
     let by_id, by_ref, by_ref_fwd =
       List.fold_left
-        (fun acc (s : Vcd_ast.scope_node) -> collect (push s.s_name empty) s.vars s.children acc)
+        (fun acc (s : Ovcd.Ast.scope_node) -> collect (push s.s_name empty) s.vars s.children acc)
         (ID_map.empty, Ref_map.empty, Ref_fwd_map.empty)
         header.scopes
     in
@@ -70,9 +71,9 @@ module Old = struct
     go ID_set.empty (Ref_fwd_map.to_seq_from prefix_fwd t.by_ref_fwd)
 
   let find_all pat t =
-    let head, tail = Filter_matcher.anchors pat in
+    let head, tail = Ovcd_filter.Matcher.anchors pat in
     let add_if_match e acc =
-      let refs = Ref_set.filter (Filter_matcher.matches pat) e.references in
+      let refs = Ref_set.filter (Ovcd_filter.Matcher.matches pat) e.references in
       if Ref_set.is_empty refs then acc else { e with references = refs } :: acc
     in
     match (head, tail) with
@@ -97,7 +98,7 @@ let patterns =
   ]
 
 (* Compares every query of the two resolvers; returns the first difference. *)
-let compare_resolvers (header : Vcd_ast.header) =
+let compare_resolvers (header : Ovcd.Ast.header) =
   let n = Vcd.Resolver.make header and o = Old.make header in
   let fail what = Some what in
   let folded_new = List.rev (Vcd.Resolver.fold (fun e acc -> describe_new e :: acc) n [])
@@ -128,7 +129,7 @@ let compare_resolvers (header : Vcd_ast.header) =
         let bad_pat =
           List.find_opt
             (fun p ->
-              let pat = Filter_parser.parse_exn p in
+              let pat = Ovcd_filter.Parser.parse_exn p in
               let sort = List.sort compare in
               sort (List.map describe_new (Vcd.Resolver.find_all pat n))
               <> sort (List.map describe_old (Old.find_all pat o)))
@@ -136,12 +137,12 @@ let compare_resolvers (header : Vcd_ast.header) =
         in
         Option.map (fun p -> "find_all " ^ p) bad_pat
 
-let var ?(size = 1) ?(ty = Vcd_ast.Wire) id ref : Vcd_ast.var_decl =
+let var ?(size = 1) ?(ty = Ovcd.Ast.Wire) id ref : Ovcd.Ast.var_decl =
   { v_type = ty; size; id = ID.of_string id; ref; index = None }
 
-let scope name vars children : Vcd_ast.scope_node = { s_type = Vcd_ast.Module; s_name = name; children; vars }
+let scope name vars children : Ovcd.Ast.scope_node = { s_type = Ovcd.Ast.Module; s_name = name; children; vars }
 
-let header scopes : Vcd_ast.header =
+let header scopes : Ovcd.Ast.header =
   { version = None; date = None; timescale = None; timezero = None; comment = None; scopes }
 
 let%test "declaration order differs from ID order; alias sizes differ" =
@@ -193,12 +194,12 @@ let%test "random headers equal the old resolver" =
   go 0
 
 let%expect_test "Reference.make puts the name innermost" =
-  let r = Vcd_types.Reference.make [ "a"; "b" ] "x" in
-  print_endline (Vcd_types.Reference.to_string r);
+  let r = Ovcd_types.Reference.make [ "a"; "b" ] "x" in
+  print_endline (Ovcd_types.Reference.to_string r);
   [%expect {| a.b.x |}]
 
-let ivar ?(size = 1) id ref index : Vcd_ast.var_decl =
-  { v_type = Vcd_ast.Wire; size; id = ID.of_string id; ref; index = Some index }
+let ivar ?(size = 1) id ref index : Ovcd.Ast.var_decl =
+  { v_type = Ovcd.Ast.Wire; size; id = ID.of_string id; ref; index = Some index }
 
 let ids l = List.map ID.to_string l
 

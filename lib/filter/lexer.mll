@@ -1,5 +1,5 @@
 {
-  open Filter_grammar
+  open Grammar
 
   exception Lexer_error of string
 

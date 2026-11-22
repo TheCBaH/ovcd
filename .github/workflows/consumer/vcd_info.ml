@@ -1,3 +1,5 @@
+module Vcd = Ovcd.Vcd
+
 module Stateful = Vcd.Stateful
 
 let pp_changes resolver filter ev =
@@ -9,8 +11,8 @@ let pp_changes resolver filter ev =
           let size = Vcd.Resolver.entry_size entry in
           Vcd.Ref_set.iter
             (fun r ->
-              Format.printf "  %s=%s\n" (Vcd_types.Reference.to_string r) (Vcd_types.Value.to_string_hex size v))
-            (Vcd_util.selected_refs resolver filter id))
+              Format.printf "  %s=%s\n" (Ovcd_types.Reference.to_string r) (Ovcd_types.Value.to_string_hex size v))
+            (Ovcd_util.selected_refs resolver filter id))
     ev.Stateful.changes
 
 let () =
@@ -23,7 +25,7 @@ let () =
       ( "--signal",
         Arg.String
           (fun s ->
-            match Filter_parser.parse s with
+            match Ovcd_filter.Parser.parse s with
             | Error msg ->
                 Printf.eprintf "error: invalid signal pattern %S: %s\n" s msg;
                 exit 1
@@ -41,7 +43,7 @@ let () =
       ( "--range",
         Arg.String
           (fun s ->
-            match Vcd_util.parse_range s with
+            match Ovcd_util.parse_range s with
             | exception Failure msg ->
                 Printf.eprintf "error: invalid --range %S: %s\n" s msg;
                 exit 1
@@ -61,14 +63,14 @@ let () =
   List.iter
     (fun path ->
       let r =
-        match Vcd_fst.open_file path with
+        match Ovcd_fst.open_file path with
         | r -> r
         | exception Vcd.Error.E e ->
-            Printf.eprintf "%s\n" (Vcd_util.error_message e);
+            Printf.eprintf "%s\n" (Ovcd_util.error_message e);
             exit 1
       in
       let resolver = Vcd.Resolver.make r.header in
-      let filter, unmatched = Vcd_util.build_filter resolver patterns regexes in
+      let filter, unmatched = Ovcd_util.build_filter resolver patterns regexes in
       List.iter (Printf.eprintf "warning: --signal %S matched no signals\n") unmatched.patterns;
       List.iter (Printf.eprintf "warning: --signal-re %S matched no signals\n") unmatched.regexes;
       let count = Vcd.Resolver.fold (fun _ n -> n + 1) resolver 0 in
@@ -76,11 +78,11 @@ let () =
       let events =
         match filter with
         | None -> Stateful.stream ~ranges r.simulation
-        | Some f -> Stateful.stream ~reported:(Vcd_util.filter_ids f) ~ranges r.simulation
+        | Some f -> Stateful.stream ~reported:(Ovcd_util.filter_ids f) ~ranges r.simulation
       in
       Seq.iter
         (fun ev ->
-          Format.printf "#%a\n" Vcd_types.Timestamp.pp ev.Stateful.time;
+          Format.printf "#%a\n" Ovcd_types.Timestamp.pp ev.Stateful.time;
           pp_changes resolver filter ev)
         events)
     files

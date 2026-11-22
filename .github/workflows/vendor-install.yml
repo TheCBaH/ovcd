@@ -7,7 +7,7 @@ name: dune vendored install
 # The full ovcd source tree is fetched as a GitHub archive tarball and
 # extracted into .github/workflows/consumer/vendored/ovcd/, making it a dune vendored
 # dependency.  .github/workflows/consumer/dune has (vendored_dirs vendored), so dune
-# resolves ovcd, vcd_util, and vcd_filter from the local source rather than
+# resolves ovcd, ovcd_util, and ovcd_filter from the local source rather than
 # opam.
 #
 # External dependencies that are not vendored (menhir build tool, re library, fst)

@@ -1,3 +1,5 @@
+module Vcd = Ovcd.Vcd
+
 let fail fmt =
   Printf.ksprintf
     (fun s ->
@@ -10,13 +12,13 @@ let reject cond msg = if cond then fail "error: %s" msg
 let display strip_map r = match strip_map with None -> r | Some f -> f r
 
 let add_pattern r s =
-  match Filter_parser.parse s with
+  match Ovcd_filter.Parser.parse s with
   | Error msg -> fail "error: invalid signal pattern %S: %s" s msg
   | Ok pat -> r := (s, pat) :: !r
 
 type selection = {
   ranges : Vcd.time_range list ref;
-  patterns : (string * Filter_ast.pattern) list ref;
+  patterns : (string * Ovcd_filter.Ast.pattern) list ref;
   regexes : (string * Re.re) list ref;
 }
 
@@ -27,7 +29,7 @@ let selection_specs ~signal_doc ~regex_doc sel =
     ( "--range",
       Arg.String
         (fun s ->
-          match Vcd_util.parse_range s with
+          match Ovcd_util.parse_range s with
           | exception Failure msg -> fail "error: invalid --range %S: %s" s msg
           | r -> sel.ranges := r :: !(sel.ranges)),
       "SPEC  Restrict to a time range, e.g. \"...1000\" or \"0-500\" or \"2000-...\"; may be repeated" );
@@ -49,14 +51,14 @@ let parse_args spec usage =
     exit 1);
   List.rev !files
 
-let warn_unmatched ~label (u : Vcd_util.unmatched) =
+let warn_unmatched ~label (u : Ovcd_util.unmatched) =
   List.iter (Printf.eprintf "warning: %s %S matched no signals\n" label) u.patterns;
   List.iter (Printf.eprintf "warning: --signal-re %S matched no signals\n") u.regexes
 
 let with_parsed ?select path f =
-  match Vcd_fst.with_file ?select path f with
+  match Ovcd_fst.with_file ?select path f with
   | v -> v
-  | exception Vcd.Error.E e -> fail "%s" (Vcd_util.error_message e)
+  | exception Vcd.Error.E e -> fail "%s" (Ovcd_util.error_message e)
   | exception Failure msg -> fail "error: %s" msg
 
-let run main = try main () with Vcd.Error.E e -> fail "%s" (Vcd_util.error_message e)
+let run main = try main () with Vcd.Error.E e -> fail "%s" (Ovcd_util.error_message e)

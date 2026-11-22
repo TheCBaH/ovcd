@@ -1,4 +1,4 @@
-open Filter_ast
+open Ast
 
 (* Glob match within a single component.
    parts is the Name_pattern payload: the segment string split on '*',
@@ -47,4 +47,4 @@ let matches pattern ref =
     | Alt ss :: rest_p, c :: rest_c -> List.mem c ss && matches_aux rest_p rest_c
     | Name_pattern parts :: rest_p, c :: rest_c -> glob_match parts c && matches_aux rest_p rest_c
   in
-  matches_aux pattern (Vcd_types.Reference.to_list ref)
+  matches_aux pattern (Ovcd_types.Reference.to_list ref)

@@ -1,9 +1,10 @@
-open Vcd_types
+module Vcd = Ovcd.Vcd
+open Ovcd_types
 
 (* Render a parsed range as "start..stop", using "_" for an open bound, so the
    colon and dash forms can be compared at a glance. *)
 let show s =
-  let r = Vcd_util.parse_range s in
+  let r = Ovcd_util.parse_range s in
   let ts = function None -> "_" | Some t -> Format.asprintf "%a" Timestamp.pp t in
   Printf.printf "%-9s -> %s..%s\n" s (ts r.Vcd.start) (ts r.Vcd.stop)
 
@@ -38,7 +39,7 @@ let%expect_test "colon open bounds" =
 let%expect_test "malformed specs raise Failure" =
   List.iter
     (fun s ->
-      match Vcd_util.parse_range s with
+      match Ovcd_util.parse_range s with
       | _ -> Printf.printf "%S -> accepted\n" s
       | exception Failure msg -> Printf.printf "%S -> Failure %s\n" s msg)
     [ ""; "  "; "abc"; "1-x"; "5-3"; "5:3"; "0x10"; "1_000"; "1:2:3"; "99999999999999999999" ];

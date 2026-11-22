@@ -7,21 +7,21 @@
     Usage:
     {[
       let ic = open_in "sim.vcd" in
-      let { Vcd_ast.header; _ } = Vcd.parse_channel ic in
+      let { Ovcd.Ast.header; _ } = Ovcd.Vcd.parse_channel ic in
       ...
     ]} *)
 
-module Error = Vcd_error
-(** Typed errors: see {!Vcd_error}. *)
+module Error = Error
+(** Typed errors: see {!Error}. *)
 
 type parse_result = {
-  header : Vcd_ast.header;  (** Parsed header / declaration section. *)
-  simulation : Vcd_ast.event Seq.t;
+  header : Ast.header;  (** Parsed header / declaration section. *)
+  simulation : Ast.event Seq.t;
       (** Lazy sequence of simulation events; evaluated on demand. It reads a stream, so it can be traversed once: a
           second traversal raises [Seq.Forced_twice]. *)
 }
 
-val parse_string : ?select:(Vcd_types.ID.t -> bool) -> ?strict:bool -> string -> parse_result
+val parse_string : ?select:(Ovcd_types.ID.t -> bool) -> ?strict:bool -> string -> parse_result
 (** Parse a VCD document from an in-memory string.
 
     With [strict] (default [false]) the input must be complete, as a cut stream is not: the header must end with
@@ -34,49 +34,49 @@ val parse_string : ?select:(Vcd_types.ID.t -> bool) -> ?strict:bool -> string ->
     declares, and that decides the selection for the whole sequence. Changes of IDs the header does not declare are
     dropped. Unselected changes are still lexed, but no value is made of them. *)
 
-val parse_channel : ?select:(Vcd_types.ID.t -> bool) -> ?strict:bool -> in_channel -> parse_result
+val parse_channel : ?select:(Ovcd_types.ID.t -> bool) -> ?strict:bool -> in_channel -> parse_result
 (** Parse from an already-open [in_channel]. Raises {!Error.E} with [`Io] if reading fails. [select] and [strict] are as
     in {!parse_string}. *)
 
-val parse_file : ?select:(Vcd_types.ID.t -> bool) -> string -> parse_result
+val parse_file : ?select:(Ovcd_types.ID.t -> bool) -> string -> parse_result
 (** Parse a VCD file by path. Raises {!Error.E}, with [`Io] if it cannot be opened. The simulation [Seq.t] is lazy; the
     file is closed when the sequence ends or raises, and on a header error. A caller that stops early leaves it open:
     see {!with_file}. [select] is as in {!parse_string}. *)
 
-val with_file : ?select:(Vcd_types.ID.t -> bool) -> string -> (parse_result -> 'a) -> 'a
+val with_file : ?select:(Ovcd_types.ID.t -> bool) -> string -> (parse_result -> 'a) -> 'a
 (** [with_file path f] parses a VCD file and applies [f] to the result, closing the file when [f] returns or raises. The
     simulation must not be used after [f] returns. [select] is as in {!parse_string}. Prefer it to {!parse_file} when
     the simulation may not be read to its end. *)
 
 val parse_string_result :
-  ?select:(Vcd_types.ID.t -> bool) -> ?strict:bool -> string -> (parse_result, Error.error) result
+  ?select:(Ovcd_types.ID.t -> bool) -> ?strict:bool -> string -> (parse_result, Error.error) result
 (** {!parse_string} returning the errors it raises before the simulation starts. Errors found while pulling the
     simulation still raise {!Error.E}. *)
 
 val parse_channel_result :
-  ?select:(Vcd_types.ID.t -> bool) -> ?strict:bool -> in_channel -> (parse_result, Error.error) result
+  ?select:(Ovcd_types.ID.t -> bool) -> ?strict:bool -> in_channel -> (parse_result, Error.error) result
 (** {!parse_channel} as {!parse_string_result} does. *)
 
-val parse_file_result : ?select:(Vcd_types.ID.t -> bool) -> string -> (parse_result, Error.error) result
+val parse_file_result : ?select:(Ovcd_types.ID.t -> bool) -> string -> (parse_result, Error.error) result
 (** {!parse_file} as {!parse_string_result} does. *)
 
-module ID_map : Map.S with type key = Vcd_types.ID.t
+module ID_map : Map.S with type key = Ovcd_types.ID.t
 (** Map keyed on signal identifiers. *)
 
-module ID_set : Set.S with type elt = Vcd_types.ID.t
+module ID_set : Set.S with type elt = Ovcd_types.ID.t
 (** Set of signal identifiers. *)
 
-module Ref_map : Map.S with type key = Vcd_types.Reference.t
+module Ref_map : Map.S with type key = Ovcd_types.Reference.t
 (** Map keyed on hierarchical signal references. *)
 
-module Ref_set : Set.S with type elt = Vcd_types.Reference.t
+module Ref_set : Set.S with type elt = Ovcd_types.Reference.t
 (** Set of hierarchical signal references. *)
 
 module Resolver : sig
   type entry
   (** Opaque per-signal record. One entry per unique ID; may carry multiple [Reference.t] aliases. *)
 
-  val entry_id : entry -> Vcd_types.ID.t
+  val entry_id : entry -> Ovcd_types.ID.t
 
   val entry_size : entry -> int
   (** The width of the ID's first declaration; aliases declared later do not change it. *)
@@ -87,55 +87,55 @@ module Resolver : sig
 
   type t
 
-  val make : Vcd_ast.header -> t
+  val make : Ast.header -> t
   (** Build a resolver from a parsed header. *)
 
-  val find : t -> Vcd_types.ID.t -> entry option
+  val find : t -> Ovcd_types.ID.t -> entry option
   (** Look up all information for an ID. *)
 
-  val references : t -> Vcd_types.ID.t -> Ref_set.t
+  val references : t -> Ovcd_types.ID.t -> Ref_set.t
   (** Convenience: return all [Reference.t] values for an ID; empty set if the ID is unknown. *)
 
-  val find_id : t -> Vcd_types.Reference.t -> Vcd_types.ID.t option
+  val find_id : t -> Ovcd_types.Reference.t -> Ovcd_types.ID.t option
   (** Reverse lookup: find the [ID.t] for a given [Reference.t]. A path declared with several IDs (bit-blasted [d [0]],
       [d [1]], or [data [7:4]] and [data [3:0]]) gives the most recently declared one; use {!find_ids} to see them all.
   *)
 
-  val find_ids : t -> Vcd_types.Reference.t -> Vcd_types.ID.t list
+  val find_ids : t -> Ovcd_types.Reference.t -> Ovcd_types.ID.t list
   (** Every ID declared at the path, in declaration order, each once; empty when none. A repeated ID counts as declared
       at its last declaration. *)
 
-  val display_name : t -> Vcd_types.ID.t -> Vcd_types.Reference.t -> string
+  val display_name : t -> Ovcd_types.ID.t -> Ovcd_types.Reference.t -> string
   (** [display_name t id ref] is [Reference.to_string ref], followed by the declared index (for example
       ["top.data[7:4]"]) when [ref] is ambiguous, that is shared by more than one ID, and the declaration wrote one. *)
 
   val fold : (entry -> 'a -> 'a) -> t -> 'a -> 'a
   (** Fold over all entries in ID order ([ID.compare]), once per distinct ID. *)
 
-  val find_all : Filter_ast.pattern -> t -> entry list
+  val find_all : Ovcd_filter.Ast.pattern -> t -> entry list
   (** [find_all pat t] returns all entries that have at least one reference matched by [pat]. Order is unspecified. The
       references of each returned entry are narrowed to the matching ones, unlike those of an entry from {!fold} or the
       resolver. *)
 end
 
 type time_range = {
-  start : Vcd_types.Timestamp.t option;  (** Inclusive lower bound; [None] means "from the beginning". *)
-  stop : Vcd_types.Timestamp.t option;  (** Inclusive upper bound; [None] means "to the end". *)
+  start : Ovcd_types.Timestamp.t option;  (** Inclusive lower bound; [None] means "from the beginning". *)
+  stop : Ovcd_types.Timestamp.t option;  (** Inclusive upper bound; [None] means "to the end". *)
 }
 (** A single half-open or closed time interval. *)
 
-val in_ranges : time_range list -> Vcd_types.Timestamp.t -> bool
+val in_ranges : time_range list -> Ovcd_types.Timestamp.t -> bool
 (** [in_ranges ranges t] is [true] when [t] falls inside at least one range, or when [ranges] is empty (all time). *)
 
-val past_all_ranges : time_range list -> Vcd_types.Timestamp.t -> bool
+val past_all_ranges : time_range list -> Ovcd_types.Timestamp.t -> bool
 (** [past_all_ranges ranges t] is [true] when [t] is strictly past every range's [stop]. Always [false] when [ranges] is
     empty or any range has no [stop]. *)
 
 module Stateful : sig
-  type state = Vcd_types.Value.t ID_map.t
+  type state = Ovcd_types.Value.t ID_map.t
   (** Map from [ID.t] to [Value.t], used for both full signal state and per-step changes. *)
 
-  val find : state -> Vcd_types.ID.t -> Vcd_types.Value.t option
+  val find : state -> Ovcd_types.ID.t -> Ovcd_types.Value.t option
   (** [find state id] returns the current value of [id] in [state], or [None] if unseen. *)
 
   type kind = [ `Delta | `Snapshot ]
@@ -144,7 +144,7 @@ module Stateful : sig
 
   type event = {
     state : state;  (** Current values of the effective ID set, as of the end of the previous timestep. *)
-    time : Vcd_types.Timestamp.t;
+    time : Ovcd_types.Timestamp.t;
     changes : state;
         (** IDs in the effective set whose values changed at [time]. Outside dump blocks this is the delta. At the first
             timestep inside each [ranges] interval this is a full snapshot of the effective ID set in the current state,
@@ -153,12 +153,7 @@ module Stateful : sig
   }
 
   val stream :
-    ?tracked:ID_set.t ->
-    ?reported:ID_set.t ->
-    ?init:state ->
-    ?ranges:time_range list ->
-    Vcd_ast.event Seq.t ->
-    event Seq.t
+    ?tracked:ID_set.t -> ?reported:ID_set.t -> ?init:state -> ?ranges:time_range list -> Ast.event Seq.t -> event Seq.t
   (** Build a stateful sequence from a simulation event stream.
 
       The {e effective ID set} is [tracked ∪ reported] when both are given, or whichever is given when only one is, or
@@ -169,7 +164,7 @@ module Stateful : sig
 
       @param init
         The state before the first event, for a stream that starts after the beginning of the simulation (see
-        [Vcd_fst.open_at]); defaults to empty. Entries outside the effective ID set are dropped, so the restriction
+        [Ovcd_fst.open_at]); defaults to empty. Entries outside the effective ID set are dropped, so the restriction
         above holds for it too.
       @param tracked IDs to include in the effective set.
       @param reported Additional IDs to include in the effective set.
@@ -180,5 +175,5 @@ module Stateful : sig
         consumers know the current value of any signal that changed while the stream was outside the range. *)
 end
 
-val string_of_scope_type : Vcd_ast.scope_type -> string
-val string_of_var_type : Vcd_ast.var_type -> string
+val string_of_scope_type : Ast.scope_type -> string
+val string_of_var_type : Ast.var_type -> string

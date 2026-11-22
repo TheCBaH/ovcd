@@ -1,3 +1,5 @@
+module Vcd = Ovcd.Vcd
+
 [@@@ai_disclosure "ai-generated"]
 [@@@ai_model "claude-opus-5-5"]
 [@@@ai_provider "Anthropic"]
@@ -7,32 +9,32 @@
    [select] the same, once per ID, only from the first pull. *)
 
 let rounded = function
-  | Vcd_ast.Change (id, Vcd_types.Value.Real d) ->
-      Vcd_ast.Change (id, Vcd_types.Value.Real (float_of_string (Printf.sprintf "%.16g" d)))
+  | Ovcd.Ast.Change (id, Ovcd_types.Value.Real d) ->
+      Ovcd.Ast.Change (id, Ovcd_types.Value.Real (float_of_string (Printf.sprintf "%.16g" d)))
   | e -> e
 
 let same a b =
   match (a, b) with
-  | Vcd_ast.Change (i, Vcd_types.Value.Real x), Vcd_ast.Change (j, Vcd_types.Value.Real y) ->
-      Vcd_types.ID.equal i j && (x = y || (Float.is_nan x && Float.is_nan y))
+  | Ovcd.Ast.Change (i, Ovcd_types.Value.Real x), Ovcd.Ast.Change (j, Ovcd_types.Value.Real y) ->
+      Ovcd_types.ID.equal i j && (x = y || (Float.is_nan x && Float.is_nan y))
   | _ -> a = b
 
 let show = function
-  | Vcd_ast.Timestamp t -> Format.asprintf "#%a" Vcd_types.Timestamp.pp t
-  | Change (id, v) -> Format.asprintf "%s=%s" (Vcd_types.ID.to_string id) (Vcd_types.Value.to_string v)
+  | Ovcd.Ast.Timestamp t -> Format.asprintf "#%a" Ovcd_types.Timestamp.pp t
+  | Change (id, v) -> Format.asprintf "%s=%s" (Ovcd_types.ID.to_string id) (Ovcd_types.Value.to_string v)
   | DumpStart s -> "$" ^ s
   | DumpEnd -> "$end"
   | SimComment c -> "$comment " ^ c
 
 let () =
   let fst = Sys.argv.(1) and vcd = Sys.argv.(2) in
-  if Vcd_fst.detect_file fst <> `Fst then print_endline "FST not detected";
-  if Vcd_fst.detect_file vcd <> `Vcd then print_endline "VCD not detected";
+  if Ovcd_fst.detect_file fst <> `Fst then print_endline "FST not detected";
+  if Ovcd_fst.detect_file vcd <> `Vcd then print_endline "VCD not detected";
   let every = if Array.length Sys.argv > 3 then int_of_string Sys.argv.(3) else 0 in
   let selector () =
     let asked = Hashtbl.create 64 and n = ref 0 in
     let select id =
-      let k = Vcd_types.ID.to_string id in
+      let k = Ovcd_types.ID.to_string id in
       Hashtbl.replace asked k (1 + Option.value (Hashtbl.find_opt asked k) ~default:0);
       incr n;
       Hashtbl.hash k mod every = 0
@@ -41,7 +43,7 @@ let () =
   in
   let sa, asked_a, na = selector () and sb, asked_b, nb = selector () in
   let select f = if every > 0 then Some f else None in
-  let a = Vcd_fst.parse_file ?select:(select sa) fst and b = Vcd.parse_file ?select:(select sb) vcd in
+  let a = Ovcd_fst.parse_file ?select:(select sa) fst and b = Vcd.parse_file ?select:(select sb) vcd in
   if a.header <> b.header then print_endline "headers differ";
   if !na + !nb > 0 then print_endline "select called before the first pull";
   let a = { a with simulation = Seq.memoize a.simulation } and b = { b with simulation = Seq.memoize b.simulation } in

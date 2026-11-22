@@ -23,7 +23,7 @@
   test_strict
   test_value
   test_vcd)
- (libraries ovcd vcd_filter vcd_fst vcd_signals vcd_util)
+ (libraries ovcd ovcd_filter ovcd_fst ovcd_signals ovcd_util)
  (inline_tests
   (deps
    (glob_files data/fst2vcd/*)
@@ -35,12 +35,12 @@
 (executable
  (name fst_equal)
  (modules fst_equal)
- (libraries ovcd vcd_fst vcd_types))
+ (libraries ovcd ovcd_fst ovcd_types))
 
 (executable
  (name fst_seek)
  (modules fst_seek)
- (libraries ovcd vcd_fst vcd_types))
+ (libraries ovcd ovcd_fst ovcd_types))
 
 (rule
  (target fst_equal)
@@ -125,10 +125,27 @@
  (action
   (with-stdout-to
    tlexer.mll
-   (run sed s/Vcd_parser/Tparser/g %{dep:../lib/vcd_lexer.mll}))))
+   (run
+    sed
+    -e
+    "s/open Vcd_parser/open Tparser module Ast = Ovcd.Ast module Error = Ovcd.Error/"
+    -e
+    s/Vcd_parser/Tparser/g
+    %{dep:../lib/vcd_lexer.mll}))))
 
 (rule
- (copy ../lib/vcd_parser.mly tparser.mly))
+ (action
+  (with-stdout-to
+   tparser.mly
+   (run
+    sed
+    -e
+    "s/open Ast/open Ovcd.Ast/"
+    -e
+    "s/<Ast\\./<Ovcd.Ast./"
+    -e
+    "s/Error\\.located/Ovcd.Error.located/g"
+    %{dep:../lib/vcd_parser.mly}))))
 
 (ocamllex
  (modules tlexer))

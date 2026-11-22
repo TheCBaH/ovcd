@@ -1,3 +1,5 @@
+module Vcd = Ovcd.Vcd
+
 [@@@ai_disclosure "ai-generated"]
 [@@@ai_model "claude-sonnet-5-5"]
 [@@@ai_provider "Anthropic"]

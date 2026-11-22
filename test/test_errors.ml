@@ -1,3 +1,5 @@
+module Vcd = Ovcd.Vcd
+
 let hdr = "$timescale 1ns $end\n$scope module m $end\n$var wire 1 ! a $end\n$upscope $end\n$enddefinitions $end\n"
 let kitchen = "data/fst2vcd/kitchen.fst"
 
@@ -73,13 +75,13 @@ let%expect_test "a missing file is Io, wherever it is opened" =
   let missing = "data/missing.vcd" in
   show (fun () -> ignore (Vcd.parse_file missing));
   show (fun () -> Vcd.with_file missing ignore);
-  show (fun () -> ignore (Vcd_fst.open_file missing));
-  show (fun () -> ignore (Vcd_fst.parse_file missing));
-  show (fun () -> Vcd_fst.with_file missing ignore);
-  show (fun () -> ignore (Vcd_fst.blocks missing));
-  show (fun () -> ignore (Vcd_fst.open_at missing ~time:Vcd_types.Timestamp.(of_int64 0L)));
-  show (fun () -> ignore (Vcd_fst.detect_file missing));
-  show (fun () -> match Vcd_fst.File.open_ missing with Ok _ -> () | Error e -> raise (Vcd.Error.E e));
+  show (fun () -> ignore (Ovcd_fst.open_file missing));
+  show (fun () -> ignore (Ovcd_fst.parse_file missing));
+  show (fun () -> Ovcd_fst.with_file missing ignore);
+  show (fun () -> ignore (Ovcd_fst.blocks missing));
+  show (fun () -> ignore (Ovcd_fst.open_at missing ~time:Ovcd_types.Timestamp.(of_int64 0L)));
+  show (fun () -> ignore (Ovcd_fst.detect_file missing));
+  show (fun () -> match Ovcd_fst.File.open_ missing with Ok _ -> () | Error e -> raise (Vcd.Error.E e));
   [%expect
     {|
     data/missing.vcd: No such file or directory
@@ -95,7 +97,7 @@ let%expect_test "a missing file is Io, wherever it is opened" =
 let%expect_test "an FST error keeps its kind and offset" =
   let cut = In_channel.with_open_bin kitchen (fun ic -> really_input_string ic 400) in
   with_temp cut (fun path ->
-      (match Vcd_fst.open_file_result path with
+      (match Ovcd_fst.open_file_result path with
       | Error (`Fst (name, e)) ->
           Printf.printf "name ok %b, kind %s, offset %s\n" (name = path)
             (match Fst.Error.kind e with Truncated -> "truncated" | Malformed -> "malformed" | _ -> "other")
@@ -104,7 +106,7 @@ let%expect_test "an FST error keeps its kind and offset" =
             | Some (`Hierarchy o) -> "h" ^ Int64.to_string o
             | None -> "none")
       | _ -> print_endline "unexpected");
-      show_path path (fun () -> Seq.iter ignore (Vcd_fst.open_file path).Vcd.simulation));
+      show_path path (fun () -> Seq.iter ignore (Ovcd_fst.open_file path).Vcd.simulation));
   [%expect
     {|
     name ok true, kind malformed, offset 330
@@ -112,9 +114,9 @@ let%expect_test "an FST error keeps its kind and offset" =
 
 let%expect_test "FST-only functions refuse a VCD" =
   with_temp hdr (fun path ->
-      show_path path (fun () -> ignore (Vcd_fst.blocks path));
-      show_path path (fun () -> ignore (Vcd_fst.open_at path ~time:(Vcd_types.Timestamp.of_int64 0L)));
-      match Vcd_fst.File.open_ path with
+      show_path path (fun () -> ignore (Ovcd_fst.blocks path));
+      show_path path (fun () -> ignore (Ovcd_fst.open_at path ~time:(Ovcd_types.Timestamp.of_int64 0L)));
+      match Ovcd_fst.File.open_ path with
       | Error e -> show_path path (fun () -> raise (Vcd.Error.E e))
       | Ok _ -> print_endline "opened");
   [%expect {|
@@ -123,13 +125,13 @@ let%expect_test "FST-only functions refuse a VCD" =
     <path>: not an FST file |}]
 
 let%expect_test "handle errors" =
-  let f = Result.get_ok (Vcd_fst.File.open_ kitchen) in
-  let _, a = Vcd_fst.File.stream f in
+  let f = Result.get_ok (Ovcd_fst.File.open_ kitchen) in
+  let _, a = Ovcd_fst.File.stream f in
   let a = match a () with Seq.Cons (_, k) -> k | Nil -> a in
-  let _ = Vcd_fst.File.stream f in
+  let _ = Ovcd_fst.File.stream f in
   show (fun () -> Seq.iter ignore a);
-  Vcd_fst.File.close f;
-  show (fun () -> ignore (Vcd_fst.File.stream f));
+  Ovcd_fst.File.close f;
+  show (fun () -> ignore (Ovcd_fst.File.stream f));
   [%expect {|
     data/fst2vcd/kitchen.fst: stream superseded
     data/fst2vcd/kitchen.fst: handle closed |}]
@@ -138,8 +140,8 @@ let%expect_test "result variants return the eager errors" =
   let pr = function Ok _ -> print_endline "ok" | Error e -> Format.printf "%a\n" Vcd.Error.pp_error e in
   pr (Vcd.parse_string_result "$scope $end");
   pr (Vcd.parse_file_result "data/missing.vcd");
-  pr (Vcd_fst.open_file_result "data/missing.fst");
-  pr (Result.map ignore (Vcd_fst.blocks_result "data/missing.fst"));
+  pr (Ovcd_fst.open_file_result "data/missing.fst");
+  pr (Result.map ignore (Ovcd_fst.blocks_result "data/missing.fst"));
   pr (Vcd.parse_string_result hdr);
   [%expect
     {|

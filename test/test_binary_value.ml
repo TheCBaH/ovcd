@@ -1,4 +1,4 @@
-open Vcd_types
+open Ovcd_types
 
 (* [pack_bits] and [binary_value] as they were before they read a digit at a time, kept to compare against. *)
 module Old = struct
@@ -25,12 +25,12 @@ module Old = struct
              (fun acc c -> Int64.logor (Int64.shift_left acc 1) (Int64.of_int (Char.code c land 1)))
              0L s)
       else Value.bytes (pack_bits s n)
-    else Vcd_ast.parse_vector s
+    else Ovcd.Ast.parse_vector s
 end
 
 let%test "every binary string up to 12 digits" =
   let rec go n s =
-    Vcd_ast.binary_value s = Old.binary_value s && (n = 12 || (go (n + 1) (s ^ "0") && go (n + 1) (s ^ "1")))
+    Ovcd.Ast.binary_value s = Old.binary_value s && (n = 12 || (go (n + 1) (s ^ "0") && go (n + 1) (s ^ "1")))
   in
   go 0 ""
 
@@ -50,8 +50,8 @@ let%test "random strings of 0..200 digits, with and without other characters" =
   for n = 0 to 200 do
     for _ = 1 to 200 do
       let s = gen n in
-      if Vcd_ast.binary_value s <> Old.binary_value s then ok := false;
-      if n > 0 && Vcd_ast.pack_bits s n <> Old.pack_bits s n then ok := false
+      if Ovcd.Ast.binary_value s <> Old.binary_value s then ok := false;
+      if n > 0 && Ovcd.Ast.pack_bits s n <> Old.pack_bits s n then ok := false
     done
   done;
   !ok
@@ -60,7 +60,7 @@ let%test "digits at the width boundaries" =
   List.for_all
     (fun n ->
       List.for_all
-        (fun s -> Vcd_ast.binary_value s = Old.binary_value s)
+        (fun s -> Ovcd.Ast.binary_value s = Old.binary_value s)
         [ String.make n '0'; String.make n '1'; "1" ^ String.make (n - 1) '0'; String.make (n - 1) '0' ^ "1" ])
     [ 1; 2; 23; 24; 25; 31; 32; 33; 62; 63; 64; 65; 72; 128 ]
 
@@ -88,7 +88,7 @@ let%test "packed_value equals binary_value of the digits, widths 2..130" =
       (* Also from an offset, with junk around the vector. *)
       let b = fst_packed digits in
       let padded = Bytes.cat (Bytes.make 3 '\xa5') (Bytes.cat b (Bytes.make 2 '\x5a')) in
-      if Vcd_ast.packed_value padded 3 w <> Vcd_ast.binary_value digits then ok := false
+      if Ovcd.Ast.packed_value padded 3 w <> Ovcd.Ast.binary_value digits then ok := false
     done
   done;
   !ok

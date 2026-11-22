@@ -8,21 +8,21 @@ type t = {
   index : string option;
 }
 
-let make names kinds (v : Vcd_ast.var_decl) =
+let make names kinds (v : Ovcd.Ast.var_decl) =
   let parts = names @ [ v.ref ] in
   {
-    path = Vcd_types.Reference.(to_string (of_list parts));
+    path = Ovcd_types.Reference.(to_string (of_list parts));
     parts;
     scope_types = kinds;
-    id = Vcd_types.ID.to_string v.id;
+    id = Ovcd_types.ID.to_string v.id;
     width = v.size;
-    var_type = Vcd.string_of_var_type v.v_type;
+    var_type = Ovcd.Vcd.string_of_var_type v.v_type;
     index = v.index;
   }
 
-let of_header (h : Vcd_ast.header) =
-  let rec scope names kinds (s : Vcd_ast.scope_node) =
-    let names = names @ [ s.s_name ] and kinds = kinds @ [ Vcd.string_of_scope_type s.s_type ] in
+let of_header (h : Ovcd.Ast.header) =
+  let rec scope names kinds (s : Ovcd.Ast.scope_node) =
+    let names = names @ [ s.s_name ] and kinds = kinds @ [ Ovcd.Vcd.string_of_scope_type s.s_type ] in
     Seq.append
       (Seq.map (make names kinds) (List.to_seq s.vars))
       (Seq.flat_map (scope names kinds) (List.to_seq s.children))
@@ -44,7 +44,7 @@ let jsont =
 let check_utf_8 s =
   let bad = List.exists (fun x -> not (String.is_valid_utf_8 x)) in
   if bad ((s.path :: s.id :: s.var_type :: s.parts) @ s.scope_types @ Option.to_list s.index) then
-    raise (Vcd.Error.E (`Encoding (Printf.sprintf "signal %S: name is not valid UTF-8" s.path)))
+    raise (Ovcd.Vcd.Error.E (`Encoding (Printf.sprintf "signal %S: name is not valid UTF-8" s.path)))
 
 let to_line s =
   check_utf_8 s;

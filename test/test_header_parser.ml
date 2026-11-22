@@ -1,6 +1,7 @@
+module Vcd = Ovcd.Vcd
 module Vcd_lexer = Tlexer
 module Vcd_parser = Tparser
-open Vcd_ast
+open Ovcd.Ast
 
 (* ------------------------------------------------------------------ *)
 (*  Helpers                                                             *)
@@ -135,7 +136,7 @@ let%expect_test "scope types" =
 (* ------------------------------------------------------------------ *)
 
 let show_value v =
-  let open Vcd_types.Value in
+  let open Ovcd_types.Value in
   let tag, body =
     match v with
     | Scalar l -> ("Scalar", String.make 1 (char_of_logic l))
@@ -191,7 +192,7 @@ let%expect_test "parse_vector 65 bits (first Bytes)" =
 
 let%expect_test "parse_vector 70 bits, right-aligned" =
   let v = parse_vector ("11" ^ String.make 64 '0' ^ "0101") in
-  let open Vcd_types.Value in
+  let open Ovcd_types.Value in
   Printf.printf "%02x %02x %s\n" (get_byte_exn v 8) (get_byte_exn v 0) (to_string_hex 70 v);
   [%expect {| 30 05 h300000000000000005 |}]
 
@@ -368,7 +369,7 @@ let show_parse s =
   match parse_header s with
   | h -> pp_header h
   | exception Vcd_parser.Error -> print_endline "syntax error"
-  | exception Vcd_error.Located (_, m) -> print_endline m
+  | exception Ovcd.Error.Located (_, m) -> print_endline m
 
 let%expect_test "empty date, version, timescale and comment blocks" =
   show_parse "$date $end $version $end $timescale $end $comment $end $enddefinitions $end";
@@ -411,7 +412,7 @@ let%expect_test "a multi-word reference" =
 
 let%expect_test "VCD and FST agree on a multi-word reference" =
   let fst_header =
-    let definition, header = Vcd_fst.collector () in
+    let definition, header = Ovcd_fst.collector () in
     let var name =
       Fst.Vcd.Var { var_type = "wire"; kind = Fst.Vector; size = 8; id = "!"; handle = 1; alias = false; name }
     in

@@ -1,19 +1,18 @@
 (library
  (name ovcd)
  (public_name ovcd)
- (wrapped false)
- (modules vcd_ast vcd_error vcd_lexer vcd_parser vcd)
+ (modules ast error vcd vcd_lexer vcd_parser)
  (private_modules vcd_lexer vcd_parser)
- (libraries vcd_types vcd_filter fst)
+ (libraries fst ovcd_filter ovcd_types)
  (ocamlopt_flags
   (:standard -O3)))
 
 (library
- (name vcd_util)
+ (name ovcd_util)
  (public_name ovcd.vcd_util)
  (wrapped false)
- (modules vcd_util)
- (libraries ovcd vcd_filter re))
+ (modules ovcd_util)
+ (libraries ovcd ovcd_filter re))
 
 (ocamllex
  (modules vcd_lexer))

@@ -117,9 +117,9 @@ $ vcd_dump --list-signals '**.out' --format jsonl counter_tb.vcd | jq -r .path
 
 The fields are `path`, `parts` (the name by component), `scope_types`, `id`,
 `width`, `var_type` and, when written, `index`. OCaml code can read the lines
-with the `ovcd.signals` library: `Vcd_signals.read` decodes a channel,
-`Vcd_signals.of_line` one line, and `Vcd_signals.of_header` lists the same
-records straight from `(Vcd_fst.open_file path).header` with no process in
+with the `ovcd.signals` library: `Ovcd_signals.read` decodes a channel,
+`Ovcd_signals.of_line` one line, and `Ovcd_signals.of_header` lists the same
+records straight from `(Ovcd_fst.open_file path).header` with no process in
 between, which is the way to look for signals in a toplevel.
 
 ### `--resolve` and `--signal` — name-resolved value stream
