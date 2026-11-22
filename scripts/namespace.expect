@@ -1,0 +1,7 @@
+# CONFIG PROVIDER
+install fst
+install ovcd
+install signals
+install vcd_filter
+install vcd_types
+install vcd_util
