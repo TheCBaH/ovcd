@@ -1,4 +1,6 @@
-(* Damaged FST files through every Vcd_fst entry point: only Vcd.Error.E may escape, from opening or from pulling the
+module Vcd = Ovcd.Vcd
+
+(* Damaged FST files through every Ovcd_fst entry point: only Vcd.Error.E may escape, from opening or from pulling the
    whole simulation. The malformed files are libfst's (tests/data/malformed). *)
 
 let read path = In_channel.with_open_bin path In_channel.input_all
@@ -29,40 +31,40 @@ let with_tmp s f =
       f path)
 
 let exercise_string s =
-  guard s (fun () -> drain (Vcd_fst.parse_string s));
-  guard s (fun () -> drain (Vcd_fst.open_string s));
-  guard s (fun () -> drain (Vcd_fst.parse_string ~select:(fun _ -> true) s));
-  guard s (fun () -> ignore (Vcd_fst.detect_string s))
+  guard s (fun () -> drain (Ovcd_fst.parse_string s));
+  guard s (fun () -> drain (Ovcd_fst.open_string s));
+  guard s (fun () -> drain (Ovcd_fst.parse_string ~select:(fun _ -> true) s));
+  guard s (fun () -> ignore (Ovcd_fst.detect_string s))
 
 let exercise_file s =
   with_tmp s (fun path ->
-      guard s (fun () -> drain (Vcd_fst.parse_file path));
-      guard s (fun () -> drain (Vcd_fst.open_file path));
-      guard s (fun () -> Vcd_fst.with_file path drain);
-      guard s (fun () -> ignore (Vcd_fst.blocks path));
+      guard s (fun () -> drain (Ovcd_fst.parse_file path));
+      guard s (fun () -> drain (Ovcd_fst.open_file path));
+      guard s (fun () -> Ovcd_fst.with_file path drain);
+      guard s (fun () -> ignore (Ovcd_fst.blocks path));
       List.iter
         (fun t ->
           guard s (fun () ->
-              let state, r = Vcd_fst.open_at path ~time:(Vcd_types.Timestamp.of_int64 t) in
+              let state, r = Ovcd_fst.open_at path ~time:(Ovcd_types.Timestamp.of_int64 t) in
               Seq.iter ignore (Vcd.Stateful.stream ~init:state r.simulation)))
         [ 0L; 2000L; 1_000_000L ];
       guard s (fun () ->
-          match Vcd_fst.File.open_ path with
+          match Ovcd_fst.File.open_ path with
           | Error e -> raise (Vcd.Error.E e)
           | Ok f ->
               Fun.protect
-                ~finally:(fun () -> Vcd_fst.File.close f)
+                ~finally:(fun () -> Ovcd_fst.File.close f)
                 (fun () ->
-                  ignore (Vcd_fst.File.header f);
-                  (match Vcd_fst.File.blocks f with
+                  ignore (Ovcd_fst.File.header f);
+                  (match Ovcd_fst.File.blocks f with
                   | Ok bs ->
                       Array.iter
                         (fun (t0, _) ->
-                          let _, sim = Vcd_fst.File.stream ~at:t0 f in
+                          let _, sim = Ovcd_fst.File.stream ~at:t0 f in
                           Seq.iter ignore sim)
                         bs
                   | Error e -> raise (Vcd.Error.E e));
-                  let _, sim = Vcd_fst.File.stream f in
+                  let _, sim = Ovcd_fst.File.stream f in
                   Seq.iter ignore sim)));
   exercise_string s
 
@@ -78,7 +80,7 @@ let%expect_test "libfst's malformed files raise only Vcd.Error.E" =
       let s = read (Filename.concat malformed_dir n) in
       exercise_file s;
       let outcome =
-        match Vcd_fst.parse_string_result s with
+        match Ovcd_fst.parse_string_result s with
         | Ok r -> (
             try
               drain r;

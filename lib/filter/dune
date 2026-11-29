@@ -1,20 +1,15 @@
 (library
- (name vcd_filter)
+ (name ovcd_filter)
  (public_name ovcd.vcd_filter)
- (wrapped false)
- (modules
-  filter_ast
-  filter_lexer
-  filter_grammar
-  filter_parser
-  filter_matcher)
- (libraries vcd_types))
+ (modules ast grammar lexer matcher parser)
+ (private_modules grammar lexer)
+ (libraries ovcd_types))
 
 (ocamllex
- (modules filter_lexer))
+ (modules lexer))
 
-; filter_grammar is an internal Menhir module; filter_parser is the public facade
+; grammar is an internal Menhir module; parser is the public facade
 
 (menhir
- (modules filter_grammar)
+ (modules grammar)
  (flags --explain))

@@ -1,4 +1,4 @@
-open Vcd_types
+open Ovcd_types
 open Value
 
 let hex b = String.concat "" (List.init (Bytes.length b) (fun i -> Printf.sprintf "%02x" (Bytes.get_uint8 b i)))

@@ -1,8 +1,10 @@
+module Vcd = Ovcd.Vcd
+
 [@@@ai_disclosure "ai-generated"]
 [@@@ai_model "claude-opus-5-5"]
 [@@@ai_provider "Anthropic"]
 
-open Vcd_types
+open Ovcd_types
 
 (* [!] is declared twice, as an alias; [&] changes in the body without a declaration. *)
 let vcd =
@@ -35,7 +37,7 @@ r1.5 #
 |}
 
 let show = function
-  | Vcd_ast.Timestamp t -> Format.asprintf "#%a" Timestamp.pp t
+  | Ovcd.Ast.Timestamp t -> Format.asprintf "#%a" Timestamp.pp t
   | Change (id, v) -> Format.asprintf "%s=%s" (ID.to_string id) (Value.to_string v)
   | DumpStart s -> "$" ^ s
   | DumpEnd -> "$end"
@@ -55,7 +57,7 @@ let logged ids =
 let%expect_test "select is first called by the first pull, once per distinct declared ID" =
   let f, _, asked = logged [ "!" ] in
   let { Vcd.header; simulation } = Vcd.parse_string ~select:f vcd in
-  ignore (header : Vcd_ast.header);
+  ignore (header : Ovcd.Ast.header);
   Printf.printf "after the header: %d calls\n" (List.length !asked);
   (match simulation () with Seq.Cons (e, _) -> print_endline (show e) | Nil -> ());
   print_endline (String.concat " " (List.rev !asked));
@@ -103,19 +105,19 @@ let%expect_test "undeclared IDs are dropped, and selecting nothing keeps every o
 
 let%expect_test "build_filter returns the unmatched patterns" =
   let resolver = Vcd.Resolver.make (Vcd.parse_string vcd).header in
-  let pat s = (s, Result.get_ok (Filter_parser.parse s)) in
+  let pat s = (s, Result.get_ok (Ovcd_filter.Parser.parse s)) in
   let re s = (s, Re.compile (Re.Pcre.re s)) in
   let filter, unmatched =
-    Vcd_util.build_filter resolver [ pat "tb.a"; pat "tb.nope"; pat "tb.sub.a_alias" ] [ re "b$"; re "zz"; re "^q" ]
+    Ovcd_util.build_filter resolver [ pat "tb.a"; pat "tb.nope"; pat "tb.sub.a_alias" ] [ re "b$"; re "zz"; re "^q" ]
   in
   let ids =
     Option.fold ~none:"all"
-      ~some:(fun f -> Vcd_util.filter_ids f |> Vcd.ID_set.elements |> List.map ID.to_string |> String.concat ",")
+      ~some:(fun f -> Ovcd_util.filter_ids f |> Vcd.ID_set.elements |> List.map ID.to_string |> String.concat ",")
       filter
   in
   Printf.printf "ids %s\npatterns %s\nregexes %s\n" ids (String.concat "," unmatched.patterns)
     (String.concat "," unmatched.regexes);
-  Printf.printf "no filter: %b\n" (fst (Vcd_util.build_filter resolver [] []) = None);
+  Printf.printf "no filter: %b\n" (fst (Ovcd_util.build_filter resolver [] []) = None);
   [%expect {|
     ids !,"
     patterns tb.nope

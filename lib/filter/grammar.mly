@@ -1,5 +1,5 @@
 %{
-  open Filter_ast
+  open Ast
 %}
 
 %token <string> NAME
@@ -7,7 +7,7 @@
 %token STAR GLOBSTAR LBRACE RBRACE COMMA DOT
 %token EOF
 
-%start <Filter_ast.pattern> pattern
+%start <Ast.pattern> pattern
 
 %%
 

@@ -1,5 +1,5 @@
 %{
-  open Vcd_ast
+  open Ast
 
   let partition_items items =
     List.fold_right
@@ -49,7 +49,7 @@
 (*  Entry point                                                        *)
 (* ------------------------------------------------------------------ *)
 
-%start <Vcd_ast.header> parse_header
+%start <Ast.header> parse_header
 
 %%
 
@@ -90,7 +90,7 @@ timezero_decl:
   | KW_TIMEZERO w = ID KW_END
       { match Int64.of_string_opt w with
         | Some t -> t
-        | None   -> Vcd_error.located $startpos ("invalid $timezero: " ^ w) }
+        | None   -> Error.located $startpos ("invalid $timezero: " ^ w) }
 
 (* ------------------------------------------------------------------ *)
 (*  $scope … $upscope                                                  *)
@@ -128,8 +128,8 @@ var_decl:
       { { v_type = vtype
         ; size   = (match int_of_string_opt size with
                     | Some n -> n
-                    | None   -> Vcd_error.located $startpos ("invalid var size: " ^ size))
-        ; id     = Vcd_types.ID.of_string id
+                    | None   -> Error.located $startpos ("invalid var size: " ^ size))
+        ; id     = Ovcd_types.ID.of_string id
         ; ref    = ref_
         ; index  = (match idx with [] -> None | l -> Some (String.concat " " l)) } }
 

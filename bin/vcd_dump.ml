@@ -1,5 +1,6 @@
-open Vcd_ast
-module ID_set = Vcd_util.ID_set
+module Vcd = Ovcd.Vcd
+open Ovcd.Ast
+module ID_set = Ovcd_util.ID_set
 
 let opt f = function None -> "(none)" | Some x -> f x
 
@@ -16,7 +17,7 @@ let count_scopes_and_vars scopes =
   let rec walk (ns, nv) s = List.fold_left walk (ns + 1, nv + List.length s.vars) s.children in
   List.fold_left walk (0, 0) scopes
 
-let show_id filter id = Vcd_util.mem_filter filter id
+let show_id filter id = Ovcd_util.mem_filter filter id
 
 type options = {
   sel : Tool_cli.selection;
@@ -24,7 +25,7 @@ type options = {
   bench_runs : int;
   resolve : bool;
   strip : bool;
-  list_signals : (string * Filter_ast.pattern) list;
+  list_signals : (string * Ovcd_filter.Ast.pattern) list;
   jsonl : bool;
 }
 
@@ -35,17 +36,17 @@ let list_signals o path =
   Tool_cli.with_parsed path @@ fun parsed ->
   let h = parsed.header in
   let resolver = Vcd.Resolver.make h in
-  let filter, unmatched = Vcd_util.build_filter resolver o.list_signals [] in
+  let filter, unmatched = Ovcd_util.build_filter resolver o.list_signals [] in
   Tool_cli.warn_unmatched ~label:"--list-signals" unmatched;
-  let strip_map = if o.strip then Vcd_util.build_strip_map resolver filter else None in
+  let strip_map = if o.strip then Ovcd_util.build_strip_map resolver filter else None in
   if o.jsonl then begin
-    let wanted (s : Vcd_signals.t) =
-      let r = Vcd_types.Reference.of_list s.parts in
+    let wanted (s : Ovcd_signals.t) =
+      let r = Ovcd_types.Reference.of_list s.parts in
       match Vcd.Resolver.find_id resolver r with
       | None -> false
-      | Some id -> Vcd.Ref_set.mem r (Vcd_util.selected_refs resolver filter id)
+      | Some id -> Vcd.Ref_set.mem r (Ovcd_util.selected_refs resolver filter id)
     in
-    Vcd_signals.write stdout (Seq.filter wanted (Vcd_signals.of_header h))
+    Ovcd_signals.write stdout (Seq.filter wanted (Ovcd_signals.of_header h))
   end
   else begin
     let rows =
@@ -55,8 +56,8 @@ let list_signals o path =
           let size = Vcd.Resolver.entry_size entry in
           Vcd.Ref_set.fold
             (fun r acc ->
-              (Vcd_types.Reference.to_string (Tool_cli.display strip_map r), Vcd_types.ID.to_string id, size) :: acc)
-            (Vcd_util.selected_refs resolver filter id)
+              (Ovcd_types.Reference.to_string (Tool_cli.display strip_map r), Ovcd_types.ID.to_string id, size) :: acc)
+            (Ovcd_util.selected_refs resolver filter id)
             acc)
         resolver []
     in
@@ -69,7 +70,7 @@ let bench o ~select ~filter_ref path =
     Tool_cli.with_parsed ?select path @@ fun r ->
     if o.resolve then begin
       let resolver = Vcd.Resolver.make r.header in
-      let filter, unmatched = Vcd_util.build_filter resolver !(o.sel.patterns) !(o.sel.regexes) in
+      let filter, unmatched = Ovcd_util.build_filter resolver !(o.sel.patterns) !(o.sel.regexes) in
       Tool_cli.warn_unmatched ~label:"--signal" unmatched;
       filter_ref := filter;
       Seq.iter (function Change (id, _) when show_id filter id -> () | _ -> ()) r.simulation
@@ -81,19 +82,19 @@ let resolved o ~select ~filter_ref path =
   let ranges = !(o.sel.ranges) in
   Tool_cli.with_parsed ?select path @@ fun result ->
   let resolver = Vcd.Resolver.make result.header in
-  let filter, unmatched = Vcd_util.build_filter resolver !(o.sel.patterns) !(o.sel.regexes) in
+  let filter, unmatched = Ovcd_util.build_filter resolver !(o.sel.patterns) !(o.sel.regexes) in
   Tool_cli.warn_unmatched ~label:"--signal" unmatched;
   filter_ref := filter;
-  let strip_map = if o.strip then Vcd_util.build_strip_map resolver filter else None in
+  let strip_map = if o.strip then Ovcd_util.build_strip_map resolver filter else None in
   let names_of id =
     match Vcd.Resolver.find resolver id with
-    | None -> ([ Vcd_types.ID.to_string id ], 0)
+    | None -> ([ Ovcd_types.ID.to_string id ], 0)
     | Some entry ->
         let size = Vcd.Resolver.entry_size entry in
         let names =
           Vcd.Ref_set.fold
-            (fun r acc -> Vcd_types.Reference.to_string (Tool_cli.display strip_map r) :: acc)
-            (Vcd_util.selected_refs resolver filter id)
+            (fun r acc -> Ovcd_types.Reference.to_string (Tool_cli.display strip_map r) :: acc)
+            (Ovcd_util.selected_refs resolver filter id)
             []
         in
         (names, size)
@@ -119,15 +120,15 @@ let resolved o ~select ~filter_ref path =
   try
     Seq.iter
       (function
-        | Timestamp t when Vcd_util.past_all_ranges ranges t -> raise Exit
+        | Timestamp t when Ovcd_util.past_all_ranges ranges t -> raise Exit
         | Timestamp t ->
-            let in_r = Vcd_util.in_ranges ranges t in
+            let in_r = Ovcd_util.in_ranges ranges t in
             cur_in_range := in_r;
             pending_ts := if in_r then Some t else None
         | Change (id, v) when !cur_in_range && show_id filter id ->
             flush ();
             let names, size = resolve id in
-            let hex = Vcd_types.Value.to_string_hex size v in
+            let hex = Ovcd_types.Value.to_string_hex size v in
             List.iter (fun name -> Tool_out.assignment "  " name hex) names
         | Change _ -> ()
         | DumpStart k when !cur_in_range ->
@@ -162,9 +163,9 @@ let overview o path =
   (try
      Seq.iter
        (function
-         | Timestamp t when Vcd_util.past_all_ranges ranges t -> raise Exit
+         | Timestamp t when Ovcd_util.past_all_ranges ranges t -> raise Exit
          | Timestamp t ->
-             let in_r = Vcd_util.in_ranges ranges t in
+             let in_r = Ovcd_util.in_ranges ranges t in
              cur_in_range := in_r;
              if in_r then incr timestamps
          | Change _ -> if !cur_in_range then incr changes
@@ -241,7 +242,7 @@ let main () =
     }
   in
   let filter_ref = ref None in
-  let select = if o.resolve && selecting then Some (fun id -> Vcd_util.mem_filter !filter_ref id) else None in
+  let select = if o.resolve && selecting then Some (fun id -> Ovcd_util.mem_filter !filter_ref id) else None in
   List.iter
     (fun path ->
       if listing then list_signals o path

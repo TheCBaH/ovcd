@@ -50,7 +50,9 @@ jobs:
         with:
           ref: ${{ steps.ref.outputs.sha }}
           repository: ${{ steps.ref.outputs.repo }}
-          sparse-checkout: .github/workflows/consumer
+          sparse-checkout: |
+            .github/workflows/consumer
+            scripts
           sparse-checkout-cone-mode: true
 
       - uses: ocaml/setup-ocaml@v3
@@ -69,6 +71,19 @@ jobs:
 
       - name: install ovcd
         run: opam install ovcd -y
+
+      - name: check resolved pins
+        run: |
+          for p in fst unlz4; do
+            sha=$(sed -n "s/.*\"$p\.dev\" \"git+[^#]*#\(.......\).*/\1/p" ovcd.opam)
+            test -n "$sha"
+            opam exec -- opam list --installed --columns=name,pin "$p" | tee /dev/stderr | grep -q "$sha"
+          done
+
+      - name: check installed module namespace
+        run: |
+          opam exec -- sh scripts/namespace-check.sh --fail --prefix Ovcd --expect-libs scripts/namespace.expect \
+            "install=$(opam exec -- opam var lib)/ovcd"
 
       - name: verify binaries
         run: |

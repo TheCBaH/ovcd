@@ -36,4 +36,4 @@ val pp_segment : Format.formatter -> segment -> unit
 val pp_pattern : Format.formatter -> pattern -> unit
 
 val to_string : pattern -> string
-(** Serialise back to canonical dot-separated form; round-trips through {!Filter_parser.parse}. *)
+(** Serialise back to canonical dot-separated form; round-trips through {!Parser.parse}. *)

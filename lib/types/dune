@@ -1,5 +1,5 @@
 (library
- (name vcd_types)
+ (name ovcd_types)
  (public_name ovcd.vcd_types)
  (wrapped false)
- (modules vcd_types))
+ (modules ovcd_types))

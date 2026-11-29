@@ -1,8 +1,8 @@
-open Filter_ast
+open Ovcd_filter.Ast
 
 (* Round-trip helper: parse then pretty-print *)
 let show s =
-  match Filter_parser.parse s with
+  match Ovcd_filter.Parser.parse s with
   | Error msg -> Printf.printf "ERROR: %s\n" msg
   | Ok p -> Printf.printf "%s\n" (to_string p)
 
@@ -171,17 +171,17 @@ let%expect_test "error — space in pattern" =
 (* ------------------------------------------------------------------ *)
 
 let%expect_test "parse_exn — valid" =
-  let p = Filter_parser.parse_exn "tb.*.clk" in
+  let p = Ovcd_filter.Parser.parse_exn "tb.*.clk" in
   Printf.printf "%s\n" (to_string p);
   [%expect {| tb.*.clk |}]
 
 let%expect_test "parse_exn — raises on error" =
-  (match Filter_parser.parse_exn "" with
+  (match Ovcd_filter.Parser.parse_exn "" with
   | exception Invalid_argument s ->
       let starts_with prefix =
         String.length s >= String.length prefix && String.sub s 0 (String.length prefix) = prefix
       in
-      Printf.printf "raised: %b\n" (starts_with "Filter_parser.parse_exn")
+      Printf.printf "raised: %b\n" (starts_with "Ovcd_filter.Parser.parse_exn")
   | _ -> Printf.printf "no exception\n");
   [%expect {| raised: true |}]
 
@@ -207,7 +207,7 @@ let%expect_test "backslash escapes a metacharacter" =
 
 let%expect_test "an escaped star is not a glob" =
   show {|a\**|};
-  (match Filter_parser.parse {|a\**|} with Ok [ Name_pattern p ] -> List.iter (Printf.printf "[%s]") p | _ -> ());
+  (match Ovcd_filter.Parser.parse {|a\**|} with Ok [ Name_pattern p ] -> List.iter (Printf.printf "[%s]") p | _ -> ());
   print_newline ();
   [%expect {|
     a\**
@@ -216,7 +216,7 @@ let%expect_test "an escaped star is not a glob" =
 
 let%expect_test "bytes above 126 are name characters" =
   show "tb.\xc3\xa9";
-  Printf.printf "%b\n" (Result.is_ok (Filter_parser.parse "\xff\x7f"));
+  Printf.printf "%b\n" (Result.is_ok (Ovcd_filter.Parser.parse "\xff\x7f"));
   [%expect {|
     tb.é
     true |}]

@@ -20,13 +20,13 @@
     | Some tok -> tok
     | None     -> ID s
 
-  let mkid = Vcd_types.ID.of_string
+  let mkid = Ovcd_types.ID.of_string
 
   let newlines lexbuf s = String.iter (fun c -> if c = '\n' then Lexing.new_line lexbuf) s
 
   let unexpected lexbuf c =
     let p = Lexing.lexeme_start_p lexbuf in
-    Vcd_error.located p (Printf.sprintf "unexpected %C" c)
+    Error.located p (Printf.sprintf "unexpected %C" c)
 }
 
 (* ------------------------------------------------------------------ *)
@@ -67,7 +67,7 @@ and collect_text buf = parse
   | white+ as w    { newlines lexbuf w; Buffer.add_char buf ' '; collect_text buf lexbuf }
   | "$end"         { String.trim (Buffer.contents buf) }
   | word as w      { Buffer.add_string buf w; collect_text buf lexbuf }
-  | eof            { Vcd_error.located lexbuf.Lexing.lex_curr_p "unexpected EOF inside keyword block" }
+  | eof            { Error.located lexbuf.Lexing.lex_curr_p "unexpected EOF inside keyword block" }
   | _              { collect_text buf lexbuf }
 
 (* ------------------------------------------------------------------ *)
@@ -82,54 +82,54 @@ and next_selected keep = parse
 
   | '#' (digit+ as n)
       { match Int64.of_string_opt n with
-        | Some t -> Some (Vcd_ast.Timestamp (Vcd_types.Timestamp.of_int64 t))
-        | None -> Vcd_error.located (Lexing.lexeme_start_p lexbuf) ("invalid timestamp " ^ n) }
+        | Some t -> Some (Ast.Timestamp (Ovcd_types.Timestamp.of_int64 t))
+        | None -> Error.located (Lexing.lexeme_start_p lexbuf) ("invalid timestamp " ^ n) }
 
   (* Scalar: logic char immediately followed by id chars (no space) *)
   | (scalarchar as v) (idchar+ as id)
-      { if not (keep id) then next_selected keep lexbuf else Some (Vcd_ast.Change (mkid id, Vcd_ast.scalar_of_char v)) }
+      { if not (keep id) then next_selected keep lexbuf else Some (Ast.Change (mkid id, Ast.scalar_of_char v)) }
 
   (* All-0/1 vectors of any width.
      String.length is unavoidable here; ocamllex cannot count in a pattern.
      <= 24 → Int, 25..64 → Int64, > 64 → Bytes. *)
   | bin_pfx (digit_01+ as bits) white+ (word as id)
-      { if not (keep id) then next_selected keep lexbuf else Some (Vcd_ast.Change (mkid id, Vcd_ast.binary_value bits)) }
+      { if not (keep id) then next_selected keep lexbuf else Some (Ast.Change (mkid id, Ast.binary_value bits)) }
 
   (* 4-state / 9-state slow path (x, z, u, …). *)
   | bin_pfx (vecchar+ as bits) white+ (word as id)
-      { if not (keep id) then next_selected keep lexbuf else Some (Vcd_ast.Change (mkid id, Vcd_ast.parse_vector bits)) }
+      { if not (keep id) then next_selected keep lexbuf else Some (Ast.Change (mkid id, Ast.parse_vector bits)) }
 
   (* Vector real: r<float> <id> *)
   | ['r' 'R'] ([^ ' ' '\t' '\r' '\n']+ as r) white+ (word as id)
       { if not (keep id) then next_selected keep lexbuf else let v = match float_of_string_opt r with
-          | Some f -> Vcd_types.Value.Real f
-          | None   -> Vcd_types.Value.Other r
+          | Some f -> Ovcd_types.Value.Real f
+          | None   -> Ovcd_types.Value.Other r
         in
-        Some (Vcd_ast.Change (mkid id, v)) }
+        Some (Ast.Change (mkid id, v)) }
 
   (* String: s<text> <id>, possibly empty (SystemC/UVM state names, GTKWave strings) *)
   | ['s' 'S'] (idchar* as s) white+ (word as id)
-      { if not (keep id) then next_selected keep lexbuf else Some (Vcd_ast.Change (mkid id, Vcd_types.Value.String s)) }
+      { if not (keep id) then next_selected keep lexbuf else Some (Ast.Change (mkid id, Ovcd_types.Value.String s)) }
 
   (* Port value as GTKWave's fst2vcd writes it: p<value> <id> *)
   | ['p' 'P'] (idchar+ as v) white+ (word as id)
-      { if not (keep id) then next_selected keep lexbuf else Some (Vcd_ast.Change (mkid id, Vcd_types.Value.Port v)) }
+      { if not (keep id) then next_selected keep lexbuf else Some (Ast.Change (mkid id, Ovcd_types.Value.Port v)) }
 
   (* $end terminates a dump block *)
   | "$end"
-      { Some Vcd_ast.DumpEnd }
+      { Some Ast.DumpEnd }
 
-  | "$dumpvars"   { Some (Vcd_ast.DumpStart "dumpvars") }
-  | "$dumpall"    { Some (Vcd_ast.DumpStart "dumpall") }
-  | "$dumpon"     { Some (Vcd_ast.DumpStart "dumpon") }
-  | "$dumpoff"    { Some (Vcd_ast.DumpStart "dumpoff") }
-  | "$dumpports"  { Some (Vcd_ast.DumpStart "dumpports") }
+  | "$dumpvars"   { Some (Ast.DumpStart "dumpvars") }
+  | "$dumpall"    { Some (Ast.DumpStart "dumpall") }
+  | "$dumpon"     { Some (Ast.DumpStart "dumpon") }
+  | "$dumpoff"    { Some (Ast.DumpStart "dumpoff") }
+  | "$dumpports"  { Some (Ast.DumpStart "dumpports") }
 
   (* $comment: consume all text up to $end, return as SimComment *)
   | "$comment"
       { let buf = Buffer.create 64 in
         let text = collect_text buf lexbuf in
-        Some (Vcd_ast.SimComment text) }
+        Some (Ast.SimComment text) }
 
   (* Any other $keyword: skip its block up to $end *)
   | '$' idchar+

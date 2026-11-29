@@ -1,12 +1,14 @@
+module Vcd = Ovcd.Vcd
+
 [@@@ai_disclosure "ai-generated"]
 [@@@ai_model "claude-sonnet-5-5"]
 [@@@ai_provider "Anthropic"]
 
-(* fst_seek FST [N]: Vcd_fst.open_at, at the times around every block, must continue the full stream. With N, only the
+(* fst_seek FST [N]: Ovcd_fst.open_at, at the times around every block, must continue the full stream. With N, only the
    IDs whose hash is 0 mod N are selected. For each time, Stateful.stream ~init:state on the resumed simulation must give
    the full stream's Stateful events from the resumed stream's first timestep on, state and changes alike. *)
 
-open Vcd_types
+open Ovcd_types
 
 let show_event (e : Vcd.Stateful.event) =
   let map m =
@@ -18,8 +20,8 @@ let () =
   let path = Sys.argv.(1) in
   let every = if Array.length Sys.argv > 2 then int_of_string Sys.argv.(2) else 0 in
   let select = if every > 0 then Some (fun id -> Hashtbl.hash (ID.to_string id) mod every = 0) else None in
-  let full = List.of_seq (Vcd.Stateful.stream (Vcd_fst.parse_file ?select path).simulation) in
-  let blocks = Vcd_fst.blocks path in
+  let full = List.of_seq (Vcd.Stateful.stream (Ovcd_fst.parse_file ?select path).simulation) in
+  let blocks = Ovcd_fst.blocks path in
   let i64 = Timestamp.to_int64 in
   let times =
     Array.to_list blocks
@@ -32,7 +34,7 @@ let () =
   let resumed = ref 0 and bad = ref 0 in
   List.iter
     (fun t ->
-      let state, { Vcd.simulation; _ } = Vcd_fst.open_at ?select path ~time:(Timestamp.of_int64 t) in
+      let state, { Vcd.simulation; _ } = Ovcd_fst.open_at ?select path ~time:(Timestamp.of_int64 t) in
       if not (Vcd.ID_map.is_empty state) then incr resumed;
       let got = List.of_seq (Vcd.Stateful.stream ~init:state simulation) in
       let want =

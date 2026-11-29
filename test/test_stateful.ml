@@ -1,4 +1,5 @@
-open Vcd_types
+module Vcd = Ovcd.Vcd
+open Ovcd_types
 open Vcd.Stateful
 
 (* ------------------------------------------------------------------ *)

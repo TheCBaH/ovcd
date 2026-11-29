@@ -20,4 +20,4 @@ let assignment indent name value =
   Buffer.add_char buf '\n';
   if Buffer.length buf >= 65536 then flush ()
 
-let ts t = Int64.to_string (Vcd_types.Timestamp.to_int64 t)
+let ts t = Int64.to_string (Ovcd_types.Timestamp.to_int64 t)

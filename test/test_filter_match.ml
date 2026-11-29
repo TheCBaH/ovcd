@@ -1,11 +1,11 @@
-open Vcd_types
+open Ovcd_types
 
-let pat s = Filter_parser.parse_exn s
+let pat s = Ovcd_filter.Parser.parse_exn s
 let ref_ s = Reference.of_string s
 
 (* Print "yes" / "no" for a match result *)
 let check pat_str ref_str =
-  let result = Filter_matcher.matches (pat pat_str) (ref_ ref_str) in
+  let result = Ovcd_filter.Matcher.matches (pat pat_str) (ref_ ref_str) in
   Printf.printf "%s %s %s\n" pat_str (if result then "=>" else "!>") ref_str
 
 (* ------------------------------------------------------------------ *)
@@ -318,7 +318,7 @@ let%expect_test "name_pattern: first part is anchored at the start" =
 let%expect_test "escapes match the literal characters" =
   let r = Reference.of_list [ "top"; "a.b"; "x*" ] in
   List.iter
-    (fun p -> Printf.printf "%s %b\n" p (Filter_matcher.matches (pat p) r))
+    (fun p -> Printf.printf "%s %b\n" p (Ovcd_filter.Matcher.matches (pat p) r))
     [ {|top.a\.b.x\*|}; {|top.a.b.x\*|}; {|top.a\.b.x*|}; {|top.a\.b.x\**|}; {|top.*.x\*|} ];
   [%expect
     {|

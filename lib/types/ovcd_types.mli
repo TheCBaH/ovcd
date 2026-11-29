@@ -62,10 +62,10 @@ module Value : sig
     | Int of int
         (** All-0/1 vector whose value fits a non-negative native [int]. Vectors of up to {!int_bits} digits are always
             [Int]; a wider vector is [Int] when its value is small enough, so the constructor depends on the value and
-            the platform, not on the width. The bit width is in {!Vcd_ast.var_decl.size}. *)
+            the platform, not on the width. The bit width is in {!Ovcd.Ast.var_decl.size}. *)
     | Int64 of int64
         (** All-0/1 vector of at most 64 digits whose value does not fit [Int]. The payload is the unsigned bit pattern,
-            so it is negative when the top bit is set. The bit width is in {!Vcd_ast.var_decl.size}. *)
+            so it is negative when the top bit is set. The bit width is in {!Ovcd.Ast.var_decl.size}. *)
     | Bytes of bytes  (** All-0/1 vector wider than 64 bits, as a big-endian number (leading pad bits zero). *)
     | Scalars of logic list  (** Vector containing at least one bit other than [B0] and [B1]. *)
     | Other of string  (** Unrecognised value, e.g. a ['?'] bit (raw text kept verbatim). *)

@@ -1,3 +1,5 @@
+module Vcd = Ovcd.Vcd
+
 [@@@ai_disclosure "ai-generated"]
 [@@@ai_model "claude-sonnet-5-5"]
 [@@@ai_provider "Anthropic"]
@@ -46,7 +48,7 @@ let twice name (r : Vcd.parse_result) =
 let%expect_test "a second traversal raises" =
   twice "string" (Vcd.parse_string vcd);
   with_temp vcd (fun path -> twice "file" (Vcd.parse_file path));
-  twice "fst" (Vcd_fst.parse_file "data/fst2vcd/clean.fst");
+  twice "fst" (Ovcd_fst.parse_file "data/fst2vcd/clean.fst");
   [%expect {|
     string: Forced_twice
     file: Forced_twice
@@ -57,8 +59,8 @@ let first_event (r : Vcd.parse_result) = match r.simulation () with Seq.Cons (e,
 
 let%expect_test "with_file closes after an early stop" =
   with_temp vcd (fun path ->
-      Printf.printf "vcd %b\n" (leaked (fun () -> Vcd_fst.with_file path (fun r -> ignore (first_event r))) < 10));
-  Printf.printf "fst %b\n" (leaked (fun () -> Vcd_fst.with_file fst_path (fun r -> ignore (first_event r))) < 10);
+      Printf.printf "vcd %b\n" (leaked (fun () -> Ovcd_fst.with_file path (fun r -> ignore (first_event r))) < 10));
+  Printf.printf "fst %b\n" (leaked (fun () -> Ovcd_fst.with_file fst_path (fun r -> ignore (first_event r))) < 10);
   [%expect {|
     vcd true
     fst true |}]
@@ -66,8 +68,8 @@ let%expect_test "with_file closes after an early stop" =
 let%expect_test "with_file closes when the callback raises" =
   let boom f = try f () with Exit -> () in
   with_temp vcd (fun path ->
-      Printf.printf "vcd %b\n" (leaked (fun () -> boom (fun () -> Vcd_fst.with_file path (fun _ -> raise Exit))) < 10));
-  Printf.printf "fst %b\n" (leaked (fun () -> boom (fun () -> Vcd_fst.with_file fst_path (fun _ -> raise Exit))) < 10);
+      Printf.printf "vcd %b\n" (leaked (fun () -> boom (fun () -> Ovcd_fst.with_file path (fun _ -> raise Exit))) < 10));
+  Printf.printf "fst %b\n" (leaked (fun () -> boom (fun () -> Ovcd_fst.with_file fst_path (fun _ -> raise Exit))) < 10);
   [%expect {|
     vcd true
     fst true |}]

@@ -13,7 +13,7 @@ type t = {
   index : string option;  (** The bit-select written after the name, e.g. [[7:0]]. *)
 }
 
-val of_header : Vcd_ast.header -> t Seq.t
+val of_header : Ovcd.Ast.header -> t Seq.t
 (** One element per [$var], aliases included. The variables of a scope come before its child scopes; the header tree
     does not keep their interleaving. *)
 
@@ -21,8 +21,8 @@ val jsont : t Jsont.t
 (** The JSON object codec: an encoder and a decoder. [index] is left out when absent. *)
 
 val to_line : t -> string
-(** Minified JSON, without the newline. Raises {!Vcd.Error.E} [`Encoding] when a field is not valid UTF-8 (JSON cannot
-    carry the raw bytes, and a lossy escape would merge distinct names); valid UTF-8 round-trips exactly. *)
+(** Minified JSON, without the newline. Raises {!Ovcd.Vcd.Error.E} [`Encoding] when a field is not valid UTF-8 (JSON
+    cannot carry the raw bytes, and a lossy escape would merge distinct names); valid UTF-8 round-trips exactly. *)
 
 val of_line : string -> (t, string) result
 

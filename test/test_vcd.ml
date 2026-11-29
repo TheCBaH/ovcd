@@ -1,5 +1,6 @@
-open Vcd_ast
-open Vcd_types
+module Vcd = Ovcd.Vcd
+open Ovcd.Ast
+open Ovcd_types
 
 (* ------------------------------------------------------------------ *)
 (*  Helpers                                                             *)
@@ -345,7 +346,7 @@ let%expect_test "Resolver — find_all" =
      reference, not the full alias set including counter_tb.top.clock. *)
   let r = Vcd.parse_string counter_vcd in
   let resolver = Vcd.Resolver.make r.header in
-  let pat s = Result.get_ok (Filter_parser.parse s) in
+  let pat s = Result.get_ok (Ovcd_filter.Parser.parse s) in
   let show p =
     let entries = Vcd.Resolver.find_all (pat p) resolver in
     let show_entry e =
