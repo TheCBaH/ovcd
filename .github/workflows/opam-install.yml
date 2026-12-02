@@ -80,9 +80,12 @@ jobs:
             opam exec -- opam list --installed --columns=name,pin "$p" | tee /dev/stderr | grep -q "$sha"
           done
 
+      - name: install namespace-check
+        run: opam pin add -y namespace-check "git+https://github.com/TheCBaH/ocaml-namespace-check.git#c96e95cfada22e6c83c3d2ee8e02597b38eb88f4"
+
       - name: check installed module namespace
         run: |
-          opam exec -- sh scripts/namespace-check.sh --fail --prefix Ovcd --expect-libs scripts/namespace.expect \
+          opam exec -- namespace-check --fail --prefix Ovcd --expect-libs scripts/namespace.expect \
             "install=$(opam exec -- opam var lib)/ovcd"
 
       - name: verify binaries
