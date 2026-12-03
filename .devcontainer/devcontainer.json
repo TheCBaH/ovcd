@@ -14,7 +14,9 @@
             "upgradePackages": "false"
         },
         "ghcr.io/thecbah/ocaml-features/ocaml:1": {
-            "packages": "utop menhir ppx_expect ppx_inline_test"
+            "packages": "utop menhir ppx_expect ppx_inline_test",
+            // ocaml-lsp-server 1.26.1 does not build with dune 3.25.
+            "ocaml-version-overrides": "dune#3.24.2@5.4.*"
         },
     },
     "customizations": {
